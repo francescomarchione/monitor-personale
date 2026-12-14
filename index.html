@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitor personale</title>
+<meta name="description" content="App personale per fissare obiettivi e fare il check-in serale delle abitudini.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calmo e personale, un diario serale tascabile, poche parole.
+   IDEA: il taccuino del check-in delle 21: una pagina di righe da spuntare.
+   PICTURE: Babbo Natale in slitta con le renne in alto a destra; la pagina "Oggi" stessa, righe grandi sì/no con la striscia degli ultimi 7 giorni.
+   COLOUR and TYPE: natalizio: verde abete #1f4d2e in banda, rosso #b3202a, oro #f3e2b3, bianco neve; Manrope 800/400.
+   LAYOUT: banda blu con titolo e schede, sotto una colonna calma da 760px. */
+:root{color-scheme:light dark;--bg:light-dark(#fffdf8,#10150f);--ink:light-dark(#1d1a17,#f1ede4);--mut:light-dark(#5e5a52,#b3ad9f);
+--sea:light-dark(#1f4d2e,#173a23);--sand:light-dark(#f3e2b3,#4a3d1c);--cor:light-dark(#b3202a,#d9434c);--line:light-dark(#ebe4d6,#2a3227);--card:light-dark(#fbf6ec,#161d15);--ok:light-dark(#2e7d45,#5fbf7a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+header.band{background:var(--sea);color:#fff;padding-bottom:0;border-bottom:4px solid #d4a72c;background-image:radial-gradient(circle at 12% 30%,#ffffff22 2px,transparent 3px),radial-gradient(circle at 78% 20%,#ffffff1c 2px,transparent 3px),radial-gradient(circle at 45% 70%,#ffffff18 1.5px,transparent 2.5px);background-size:120px 90px,170px 110px,90px 70px}
+.wrap{max-width:760px;margin:0 auto}
+h1{font-size:clamp(32px,6vw,48px);line-height:1.05;margin:0 0 6px;font-weight:800;text-wrap:balance}
+h2{font-size:22px;margin:0 0 12px;font-weight:800}
+.sub{margin:0 0 20px;opacity:.85}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav a{color:#fff;text-decoration:none;padding:12px 16px;border-radius:12px 12px 0 0;font-weight:600;opacity:.8}
+nav a.on{background:var(--bg);color:var(--ink);opacity:1}
+nav a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--cor);outline-offset:2px}
+main.band{padding-top:28px}
+.view{display:none}.view.on{display:block}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+.row b{font-size:18px}.row small{display:block;color:var(--mut);font-size:14px}
+.dots{display:flex;gap:4px;margin-top:6px}.dots i{width:12px;height:12px;border-radius:50%;background:var(--line)}.dots i.y{background:var(--ok)}.dots i.n{background:var(--cor)}
+.yn{display:flex;gap:6px}
+button{font:inherit;font-weight:600;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--cor);border-color:var(--cor);color:#fff}
+button.sel{background:var(--ok);border-color:var(--ok);color:#fff}
+button.seln{background:var(--cor);border-color:var(--cor);color:#fff}
+button.ghost{background:none;border-color:transparent;color:var(--mut)}
+input,select,textarea{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+textarea{min-height:90px}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin:16px 0}
+.bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin:8px 0}.bar span{display:block;height:100%;background:var(--sea)}
+.goal{padding:14px 0;border-bottom:1px solid var(--line)}
+.goal .top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.tag{font-size:13px;background:var(--sand);padding:2px 10px;border-radius:20px;white-space:nowrap}
+pre{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;white-space:pre-wrap;font:15px/1.6 ui-monospace,Menlo,monospace;overflow-x:auto}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.msg{color:var(--mut);padding:20px 0}
+.note{font-size:14px;color:var(--mut)}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+.santa{position:absolute;top:-8px;right:0;width:clamp(150px,34vw,300px);height:auto;pointer-events:none}
+.fly{animation:fly 4s ease-in-out infinite}@keyframes fly{50%{transform:translateY(-5px)}}
+header h1,header .sub{padding-right:clamp(150px,34vw,300px)}
+@media(max-width:600px){.santa{position:static;display:block;margin:0 0 8px auto;width:200px}header h1,header .sub{padding-right:0}}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}.fly{animation:none}}
+@media(max-width:600px){nav a{padding:10px 12px;font-size:15px}.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap" style="position:relative">
+  <svg class="santa" viewBox="0 0 300 120" aria-hidden="true">
+  <defs><g id="rd"><path d="M10 44 q4-14 22-14 h18 q10 0 14-8 l4 2 q-2 10-10 14 l-2 6 q-2 4-8 4 h-22 q-6 0-8 4" fill="#8a5a33"/>
+    <path d="M14 50 l-6 18 M22 50 l-2 18 M44 50 l4 18 M52 48 l8 18" stroke="#6b4426" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="66" cy="24" r="3" fill="#e23"/><path d="M60 18 l-4-10 m2 4 l-6-2 M64 16 l2-10 m-1 4 l5-3" stroke="#f3e2b3" stroke-width="2.4" stroke-linecap="round" fill="none"/></g></defs>
+  <g class="fly">
+  <path d="M60 78 Q110 70 150 74" stroke="#f3e2b3" stroke-width="1.5" fill="none"/>
+  <use href="#rd" x="190" y="20" transform="scale(1)"/>
+  <use href="#rd" x="118" y="30"/>
+  <path d="M10 86 q-6 14 10 14 h96 q12 0 14-12" stroke="#d4a72c" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <path d="M18 54 h80 q10 0 10 14 v6 q0 10-10 10 h-70 q-14 0-18-14 z" fill="#c3262f"/>
+  <path d="M18 54 h80" stroke="#d4a72c" stroke-width="4"/>
+  <rect x="26" y="42" width="22" height="16" rx="3" fill="#2e7d45"/><path d="M37 42 v16" stroke="#d4a72c" stroke-width="3"/>
+  <circle cx="74" cy="36" r="10" fill="#f6d1b5"/><path d="M62 34 q12-24 26-2 z" fill="#c3262f"/><circle cx="90" cy="30" r="4" fill="#fff"/>
+  <path d="M64 40 q10 18 20 0 q-10 6-20 0" fill="#fff"/><rect x="62" y="44" width="26" height="12" rx="4" fill="#c3262f"/>
+  </g>
+  <g fill="#fff" opacity=".8"><circle cx="250" cy="96" r="1.6"/><circle cx="20" cy="18" r="1.4"/><circle cx="140" cy="10" r="1.2"/><circle cx="286" cy="14" r="1.5"/></g>
+</svg>
+  <h1>Monitor personale</h1>
+  <p class="sub" id="hello">I tuoi obiettivi e il tuo check-in serale, con il tuo account.</p>
+  <nav id="nav">
+    <a href="#oggi" data-v="oggi">Oggi</a>
+    <a href="#obiettivi" data-v="obiettivi">Obiettivi</a>
+    <a href="#campi" data-v="campi">Campi</a>
+    <a href="#ciao" data-v="ciao">Il mio /ciao</a>
+  </nav>
+</div></header>
+<main class="band"><div class="wrap">
+  <p class="msg" id="status">Accesso in corso…</p>
+  <div class="card" id="login" hidden>
+    <h2>Entra</h2>
+    <p class="note">Accedi con Google: ognuno vede solo i propri dati.</p>
+    <div class="acts"><button class="pri" id="loginBtn">Entra con Google</button></div>
+  </div>
+
+  <section class="view" id="v-oggi">
+    <div class="grid"><div><label for="day">Giorno</label><input type="date" id="day"></div></div>
+    <div id="dayList"></div>
+    <label for="dayNote">Note della giornata</label>
+    <textarea id="dayNote" placeholder="Spese, entrate, com'è andata…"></textarea>
+    <div class="acts"><button class="pri" id="saveDay">Salva la giornata</button></div>
+  </section>
+
+  <section class="view" id="v-obiettivi">
+    <div id="goalList"></div>
+    <div class="card">
+      <h2 id="goalFormT">Nuovo obiettivo</h2>
+      <label for="gT">Obiettivo</label><input id="gT" placeholder="Es. 2000 € al mese da remoto">
+      <div class="grid">
+        <div><label for="gK">Orizzonte</label><select id="gK"><option>Settimana</option><option>Mese</option><option selected>Anno</option><option>Lungo termine</option></select></div>
+        <div><label for="gD">Scadenza</label><input type="date" id="gD"></div>
+        <div><label for="gP">Progresso %</label><input type="number" id="gP" min="0" max="100" value="0"></div>
+      </div>
+      <label for="gN">Perché conta</label><input id="gN" placeholder="Facoltativo">
+      <div class="acts"><button class="pri" id="saveGoal">Salva obiettivo</button><button class="ghost" id="cancelGoal" hidden>Annulla</button></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-campi">
+    <p class="note">Sono le voci che dirai ogni sera. L'ordine qui è l'ordine del tuo /ciao.</p>
+    <div id="fieldList"></div>
+    <div class="acts" id="tplBox"></div>
+    <div class="card">
+      <h2 id="fieldFormT">Nuovo campo</h2>
+      <div class="grid">
+        <div><label for="fN">Nome</label><input id="fN" placeholder="Es. Sonno"></div>
+        <div><label for="fK">Tipo</label><select id="fK"><option value="sn">Sì / no</option><option value="num">Numero</option><option value="txt">Testo</option></select></div>
+      </div>
+      <label for="fR">Regola</label><input id="fR" placeholder="Es. sì con 7 ore o più">
+      <div class="acts"><button class="pri" id="saveField">Salva campo</button><button class="ghost" id="cancelField" hidden>Annulla</button></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-ciao">
+    <div class="grid">
+      <div><label for="sCmd">Nome del comando</label><input id="sCmd" placeholder="ciao"></div>
+      <div><label for="sName">Come ti chiamo</label><input id="sName" placeholder="Il tuo nome"></div>
+    </div>
+    <label for="sIntro">Frase iniziale</label><input id="sIntro" placeholder="Stasera dimmi:">
+    <div class="acts"><button id="saveSet">Salva impostazioni</button></div>
+    <h2 style="margin-top:28px">Risposta del tuo /ciao</h2>
+    <pre id="ciaoOut"></pre>
+    <div class="acts"><button class="pri" id="copyCiao">Copia risposta</button><button id="copySkill">Copia come skill</button></div>
+    <div class="acts" style="margin-top:28px"><button id="exportBtn">Esporta i miei dati (JSON)</button><button class="ghost" id="logoutBtn">Esci</button></div>
+    <p class="note">"Copia come skill" ti dà il testo di una skill Claude pronta: incollala in una nuova skill per avere il tuo /ciao in chat.</p>
+  </section>
+</div></main>
+<div class="toast" id="toast"></div>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const addDays=(s,n)=>{const [y,m,d]=s.split('-').map(Number);const t=new Date(y,m-1,d+n);return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),1800)};
+const KIND={sn:'sì/no',num:'numero',txt:'testo'};
+const TEMPLATE=[
+ ['Sonno','sn','sì con 7 ore o più'],['Allenamento','sn','solo pesi o corsa a casa, il calcio non conta'],
+ ['Programmazione','sn','il corso non conta'],['Sgarro','sn','no se non dico altro'],['Giocato','sn','no se non dico altro'],
+ ['Lavaggio denti mattina','sn',''],['Lavaggio denti sera','sn','se non è ancora fatto, chiedimi conferma dopo'],
+ ['Spese','txt','importo e cosa'],['Entrate','txt','importo e da dove']];
+
+let db=null,me=null,base='',fields=[],goals=[],settings={},days={},editGoal=null,editField=null,dayVals={};
+
+function show(){const v=(location.hash||'#oggi').slice(1);const ok=['oggi','obiettivi','campi','ciao'].includes(v)?v:'oggi';
+ document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+ok&&!!db));
+ document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===ok));}
+addEventListener('hashchange',show);show();
+
+function renderFields(){
+ const box=$('#fieldList');
+ box.innerHTML=fields.length?fields.map((f,i)=>`<div class="row"><div><b>${i+1}. ${esc(f.nome)}</b><small>${esc(KIND[f.tipo]||'')}${f.regola?' · '+esc(f.regola):''}</small></div>
+  <div class="yn"><button class="ghost" data-up="${esc(f.id)}" ${i?'':'disabled'} aria-label="Sposta su">↑</button><button data-ef="${esc(f.id)}">Modifica</button><button class="ghost" data-df="${esc(f.id)}">Elimina</button></div></div>`).join('')
+  :'<p class="msg">Nessun campo ancora. Aggiungine uno qui sotto o parti da un modello.</p>';
+ $('#tplBox').innerHTML=fields.length?'':'<button id="useTpl">Usa il modello del monitoraggio serale</button>';
+ renderDay();renderCiao();}
+function renderGoals(){
+ const list=[...goals].sort((a,b)=>(a.scadenza||'9').localeCompare(b.scadenza||'9'));
+ $('#goalList').innerHTML=list.length?list.map(g=>{const p=Math.max(0,Math.min(100,Number(g.progresso)||0));
+  return `<div class="goal"><div class="top"><b style="font-size:18px">${esc(g.titolo)}</b><span class="tag">${esc(g.orizzonte)}${g.scadenza?' · entro '+esc(g.scadenza.split('-').reverse().join('/')):''}</span></div>
+  ${g.nota?`<small class="note">${esc(g.nota)}</small>`:''}<div class="bar"><span style="width:${p}%"></span></div>
+  <div class="yn"><small class="note" style="flex:1;align-self:center">${p}% fatto</small><button data-eg="${esc(g.id)}">Aggiorna</button><button class="ghost" data-dg="${esc(g.id)}">Elimina</button></div></div>`}).join('')
+  :'<p class="msg">Nessun obiettivo. Scrivi il primo qui sotto: piccolo e con una data.</p>';
+ renderCiao();}
+function renderDay(){
+ const d=$('#day').value||today();
+ $('#dayList').innerHTML=fields.length?fields.map(f=>{const v=dayVals[f.id]??'';
+  let ctl=f.tipo==='sn'?`<div class="yn"><button data-sn="${esc(f.id)}" data-val="sì" class="${v==='sì'?'sel':''}">Sì</button><button data-sn="${esc(f.id)}" data-val="no" class="${v==='no'?'seln':''}">No</button></div>`
+   :`<input data-in="${esc(f.id)}" type="${f.tipo==='num'?'number':'text'}" value="${esc(v)}" aria-label="${esc(f.nome)}" style="width:200px">`;
+  const dots=f.tipo==='sn'?'<div class="dots" title="Ultimi 7 giorni">'+[6,5,4,3,2,1,0].map(n=>{const x=days[addDays(d,-n)]?.valori?.[f.id];return `<i class="${x==='sì'?'y':x==='no'?'n':''}"></i>`}).join('')+'</div>':'';
+  return `<div class="row"><div><b>${esc(f.nome)}</b>${f.regola?`<small>${esc(f.regola)}</small>`:''}${dots}</div>${ctl}</div>`}).join('')
+  :'<p class="msg">Prima imposta i tuoi campi nella scheda <a href="#campi">Campi</a>.</p>';}
+function ciaoText(){
+ const intro=settings.intro||'Stasera dimmi:';
+ const lines=fields.map((f,i)=>`${i+1}. ${f.nome}${f.regola?' ('+f.regola+')':''}`);
+ return (settings.nome?settings.nome+', '+intro.charAt(0).toLowerCase()+intro.slice(1):intro)+'\n'+(lines.join('\n')||'(nessun campo)');}
+function renderCiao(){$('#ciaoOut').textContent=ciaoText();}
+function skillText(){const cmd=(settings.cmd||'ciao').replace(/[^a-z0-9-]/gi,'').toLowerCase()||'ciao';
+ const g=goals.length?'\n\nObiettivi di riferimento:\n'+goals.map(x=>'- '+x.titolo+(x.scadenza?' (entro '+x.scadenza+')':'')).join('\n'):'';
+ return `---\nname: ${cmd}\ndescription: Usa quando scrivo /${cmd}: rispondi solo con l'elenco dei campi da dire nel check-in serale.\n---\n\nQuando scrivo /${cmd}, rispondi solo con questo testo, senza aggiungere altro:\n\n${ciaoText()}${g}\n`;}
+
+async function copy(t){try{await navigator.clipboard.writeText(t);toast('Copiato')}catch{toast('Copia non riuscita: seleziona il testo a mano')}}
+
+async function loadDay(){const d=$('#day').value||today();
+ try{const s=await db.doc(base+'/lists/giorni/'+d).get();const x=s.exists?s.data():{};dayVals={...(x.valori||{})};$('#dayNote').value=x.note||'';}catch{dayVals={}}
+ const from=addDays(d,-6);
+ try{const q=await db.collection(base+'/lists/giorni').where('data','>=',from).where('data','<=',d).get();q.docs.forEach(s=>{days[s.data().data]=s.data()})}catch{}
+ renderDay();}
+
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.id==='loginBtn'){try{await firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider())}catch(err){if(err?.code==='auth/popup-blocked'||err?.code==='auth/operation-not-supported-in-this-environment')firebase.auth().signInWithRedirect(new firebase.auth.GoogleAuthProvider());else toast('Accesso non riuscito')}return}
+ if(!db)return;
+ if(b.id==='logoutBtn'){await firebase.auth().signOut();location.reload();return}
+ if(b.id==='exportBtn'){try{const all=await db.collection(base+'/lists/giorni').get();const out={impostazioni:settings,campi:fields,obiettivi:goals,giorni:all.docs.map(x=>x.data())};
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:'application/json'}));a.download='monitor-'+today()+'.json';a.click();toast('Esportato')}catch{toast('Esportazione non riuscita')}return}
+ if(b.dataset.sn){const id=b.dataset.sn;dayVals[id]=dayVals[id]===b.dataset.val?'':b.dataset.val;renderDay();return}
+ if(b.id==='saveDay'){document.querySelectorAll('[data-in]').forEach(i=>dayVals[i.dataset.in]=i.value);const d=$('#day').value||today();
+  const doc={data:d,valori:dayVals,note:$('#dayNote').value,salvato:new Date().toISOString()};
+  try{await db.doc(base+'/lists/giorni/'+d).set(doc);days[d]=doc;renderDay();toast('Giornata salvata')}catch{toast('Salvataggio non riuscito')}return}
+ if(b.id==='saveGoal'){const t=$('#gT').value.trim();if(!t){toast('Scrivi l\'obiettivo');return}
+  const id=editGoal||uid();const g={id,titolo:t,orizzonte:$('#gK').value,scadenza:$('#gD').value,progresso:Number($('#gP').value)||0,nota:$('#gN').value.trim()};
+  try{await db.collection(base+'/lists/obiettivi').doc(id).set(g);resetGoal();toast('Obiettivo salvato')}catch{toast('Salvataggio non riuscito')}return}
+ if(b.id==='cancelGoal'){resetGoal();return}
+ if(b.dataset.eg){const g=goals.find(x=>x.id===b.dataset.eg);if(!g)return;editGoal=g.id;$('#gT').value=g.titolo;$('#gK').value=g.orizzonte;$('#gD').value=g.scadenza||'';$('#gP').value=g.progresso;$('#gN').value=g.nota||'';$('#goalFormT').textContent='Aggiorna obiettivo';$('#cancelGoal').hidden=false;$('#gP').focus();return}
+ if(b.dataset.dg){if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Conferma';return}try{await db.collection(base+'/lists/obiettivi').doc(b.dataset.dg).delete()}catch{toast('Non eliminato')}return}
+ if(b.id==='saveField'){const n=$('#fN').value.trim();if(!n){toast('Dai un nome al campo');return}
+  const old=fields.find(x=>x.id===editField);const id=editField||uid();
+  const f={id,nome:n,tipo:$('#fK').value,regola:$('#fR').value.trim(),ordine:old?old.ordine:(fields.length?Math.max(...fields.map(x=>x.ordine||0))+1:1)};
+  try{await db.collection(base+'/lists/campi').doc(id).set(f);resetField();toast('Campo salvato')}catch{toast('Salvataggio non riuscito')}return}
+ if(b.id==='cancelField'){resetField();return}
+ if(b.dataset.ef){const f=fields.find(x=>x.id===b.dataset.ef);if(!f)return;editField=f.id;$('#fN').value=f.nome;$('#fK').value=f.tipo;$('#fR').value=f.regola||'';$('#fieldFormT').textContent='Modifica campo';$('#cancelField').hidden=false;$('#fN').focus();return}
+ if(b.dataset.df){if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Conferma';return}try{await db.collection(base+'/lists/campi').doc(b.dataset.df).delete()}catch{toast('Non eliminato')}return}
+ if(b.dataset.up){const i=fields.findIndex(x=>x.id===b.dataset.up);if(i<1)return;const a=fields[i],c=fields[i-1];
+  try{await db.collection(base+'/lists/campi').doc(a.id).update({ordine:c.ordine});await db.collection(base+'/lists/campi').doc(c.id).update({ordine:a.ordine})}catch{toast('Non spostato')}return}
+ if(b.id==='useTpl'){b.disabled=true;try{for(let i=0;i<TEMPLATE.length;i++){const id=uid();const [nome,tipo,regola]=TEMPLATE[i];await db.collection(base+'/lists/campi').doc(id).set({id,nome,tipo,regola,ordine:i+1})}toast('Modello caricato')}catch{toast('Non riuscito');b.disabled=false}return}
+ if(b.id==='saveSet'){const s={cmd:$('#sCmd').value.trim()||'ciao',nome:$('#sName').value.trim(),intro:$('#sIntro').value.trim()};
+  try{await db.doc(base+'/impostazioni').set(s);settings=s;renderCiao();hello();toast('Impostazioni salvate')}catch{toast('Salvataggio non riuscito')}return}
+ if(b.id==='copyCiao'){copy(ciaoText());return}
+ if(b.id==='copySkill'){copy(skillText());return}
+});
+function resetGoal(){editGoal=null;['#gT','#gD','#gN'].forEach(s=>$(s).value='');$('#gP').value=0;$('#goalFormT').textContent='Nuovo obiettivo';$('#cancelGoal').hidden=true}
+function resetField(){editField=null;['#fN','#fR'].forEach(s=>$(s).value='');$('#fK').value='sn';$('#fieldFormT').textContent='Nuovo campo';$('#cancelField').hidden=true}
+function hello(){$('#hello').textContent=settings.nome?`Ciao ${settings.nome}: i tuoi obiettivi e il tuo check-in serale.`:'I tuoi obiettivi e il tuo check-in serale, con il tuo account.'}
+$('#day').value=today();
+$('#day').addEventListener('change',()=>db&&loadDay());
+
+(()=>{
+ if(!window.FIREBASE_CONFIG||!FIREBASE_CONFIG.apiKey){$('#status').textContent='Manca la configurazione Firebase: compila firebase-config.js.';return}
+ firebase.initializeApp(FIREBASE_CONFIG);
+ firebase.auth().onAuthStateChanged(async user=>{
+  if(!user){$('#status').hidden=true;$('#login').hidden=false;return}
+  $('#login').hidden=true;$('#status').hidden=false;$('#status').textContent='Accesso in corso…';
+  me=user.uid;base='data/users/'+me;db=firebase.firestore();
+  $('#status').hidden=true;show();
+  db.collection(base+'/lists/campi').orderBy('ordine').onSnapshot(s=>{fields=s.docs.map(x=>x.data());renderFields()},()=>toast('Errore nel leggere i campi'));
+  db.collection(base+'/lists/obiettivi').onSnapshot(s=>{goals=s.docs.map(x=>x.data());renderGoals()},()=>toast('Errore nel leggere gli obiettivi'));
+  try{const s=await db.doc(base+'/impostazioni').get();settings=s.exists?{...s.data()}:{};}catch{settings={}}
+  $('#sCmd').value=settings.cmd||'';$('#sName').value=settings.nome||'';$('#sIntro').value=settings.intro||'';hello();renderCiao();
+  loadDay();
+ });
+})();
+}
+</script>
+</body>
+</html>
