@@ -38,6 +38,10 @@ button{font:inherit;font-weight:600;min-height:44px;padding:0 16px;border-radius
 button.pri{background:var(--cor);border-color:var(--cor);color:#fff}
 button.sel{background:var(--ok);border-color:var(--ok);color:#fff}
 button.seln{background:var(--cor);border-color:var(--cor);color:#fff}
+button.ck{min-width:84px;border-width:2px;background:none}
+button.ck.y{color:var(--ok);border-color:var(--ok)}button.ck.n{color:var(--cor);border-color:var(--cor)}
+button.ck.y.sel{background:var(--ok);color:#fff}button.ck.n.seln{background:var(--cor);color:#fff}
+.ctl{display:flex;flex-direction:column;gap:8px;align-items:flex-end}
 button.ghost{background:none;border-color:transparent;color:var(--mut)}
 input,select,textarea{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
 textarea{min-height:90px}
@@ -195,9 +199,10 @@ function renderGoals(){
 function renderDay(){
  const d=$('#day').value||today();
  $('#dayList').innerHTML=fields.length?fields.map(f=>{const v=dayVals[f.id]??'';
-  let ctl=f.tipo==='sn'?`<div class="yn"><button data-sn="${esc(f.id)}" data-val="sì" class="${v==='sì'?'sel':''}">Sì</button><button data-sn="${esc(f.id)}" data-val="no" class="${v==='no'?'seln':''}">No</button></div>`
-   :`<input data-in="${esc(f.id)}" type="${f.tipo==='num'?'number':'text'}" value="${esc(v)}" aria-label="${esc(f.nome)}" style="width:200px">`;
-  const dots=f.tipo==='sn'?'<div class="dots" title="Ultimi 7 giorni">'+[6,5,4,3,2,1,0].map(n=>{const x=days[addDays(d,-n)]?.valori?.[f.id];return `<i class="${x==='sì'?'y':x==='no'?'n':''}"></i>`}).join('')+'</div>':'';
+  const k=f.tipo==='sn'?f.id:f.id+':ok';const c=dayVals[k]??'';
+  const yn=`<div class="yn"><button class="ck y ${c==='sì'?'sel':''}" data-sn="${esc(k)}" data-val="sì" aria-pressed="${c==='sì'}">✓ Sì</button><button class="ck n ${c==='no'?'seln':''}" data-sn="${esc(k)}" data-val="no" aria-pressed="${c==='no'}">✗ No</button></div>`;
+  const ctl=f.tipo==='sn'?yn:`<div class="ctl"><input data-in="${esc(f.id)}" type="${f.tipo==='num'?'number':'text'}" value="${esc(v)}" aria-label="${esc(f.nome)}" placeholder="${f.tipo==='num'?'Numero':'Dettagli'}" style="width:200px">${yn}</div>`;
+  const dots='<div class="dots" title="Ultimi 7 giorni">'+[6,5,4,3,2,1,0].map(n=>{const x=days[addDays(d,-n)]?.valori?.[k];return `<i class="${x==='sì'?'y':x==='no'?'n':''}"></i>`}).join('')+'</div>';
   return `<div class="row"><div><b>${esc(f.nome)}</b>${f.regola?`<small>${esc(f.regola)}</small>`:''}${dots}</div>${ctl}</div>`}).join('')
   :'<p class="msg">Prima imposta i tuoi campi nella scheda <a href="#campi">Campi</a>.</p>';}
 function ciaoText(){
@@ -224,7 +229,7 @@ document.addEventListener('click',async e=>{
  if(b.id==='logoutBtn'){await firebase.auth().signOut();location.reload();return}
  if(b.id==='exportBtn'){try{const all=await db.collection(base+'/lists/giorni').get();const out={impostazioni:settings,campi:fields,obiettivi:goals,giorni:all.docs.map(x=>x.data())};
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:'application/json'}));a.download='monitor-'+today()+'.json';a.click();toast('Esportato')}catch{toast('Esportazione non riuscita')}return}
- if(b.dataset.sn){const id=b.dataset.sn;dayVals[id]=dayVals[id]===b.dataset.val?'':b.dataset.val;renderDay();return}
+ if(b.dataset.sn){document.querySelectorAll('[data-in]').forEach(i=>dayVals[i.dataset.in]=i.value);const id=b.dataset.sn;dayVals[id]=dayVals[id]===b.dataset.val?'':b.dataset.val;renderDay();return}
  if(b.id==='saveDay'){document.querySelectorAll('[data-in]').forEach(i=>dayVals[i.dataset.in]=i.value);const d=$('#day').value||today();
   const doc={data:d,valori:dayVals,note:$('#dayNote').value,salvato:new Date().toISOString()};
   try{await db.doc(base+'/lists/giorni/'+d).set(doc);days[d]=doc;renderDay();toast('Giornata salvata')}catch{toast('Salvataggio non riuscito')}return}
