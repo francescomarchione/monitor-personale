@@ -101,10 +101,15 @@ header h1,header .sub{padding-right:clamp(150px,34vw,300px)}
 </div></header>
 <main class="band"><div class="wrap">
   <p class="msg" id="status">Accesso in corso…</p>
-  <div class="card" id="login" hidden>
-    <h2>Entra</h2>
-    <p class="note">Accedi con Google: ognuno vede solo i propri dati.</p>
-    <div class="acts"><button class="pri" id="loginBtn">Entra con Google</button></div>
+  <form class="card" id="login" hidden>
+    <h2 id="loginT">Entra</h2>
+    <p class="note">Ognuno vede solo i propri dati e quelli degli amici che ha accettato.</p>
+    <div id="nomeBox" hidden><label for="lNome">Nome</label><input id="lNome" autocomplete="name"></div>
+    <label for="lEmail">Email</label><input id="lEmail" type="email" autocomplete="email" required>
+    <label for="lPw">Password</label><input id="lPw" type="password" autocomplete="current-password" minlength="8" required>
+    <p class="note" id="loginErr" role="alert"></p>
+    <div class="acts"><button class="pri" type="submit" id="loginBtn">Entra</button><button class="ghost" type="button" id="toggleReg">Non hai un account? Registrati</button></div>
+  </form>
   </div>
 
   <section class="view" id="v-oggi">
@@ -178,10 +183,6 @@ header h1,header .sub{padding-right:clamp(150px,34vw,300px)}
   </section>
 </div></main>
 <div class="toast" id="toast"></div>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -189,6 +190,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const addDays=(s,n)=>{const [y,m,d]=s.split('-').map(Number);const t=new Date(y,m-1,d+n);return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const fmtD=s=>s?s.split('-').reverse().join('/'):'';
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),1800)};
 const KIND={sn:'sì/no',num:'numero',txt:'testo'};
 const TEMPLATE=[
@@ -197,28 +199,37 @@ const TEMPLATE=[
  ['Lavaggio denti mattina','sn',''],['Lavaggio denti sera','sn','se non è ancora fatto, chiedimi conferma dopo'],
  ['Spese','txt','importo e cosa'],['Entrate','txt','importo e da dove']];
 
-let reqIn=[],reqOut=[],profile={},searchT=0,
-    db=null,me=null,base='',fields=[],goals=[],settings={},days={},editGoal=null,editField=null,dayVals={};
+// Chiamate al server: JSON in entrata e in uscita, errore con il messaggio del server.
+async function api(path,method='GET',data){
+ const r=await fetch('/api/'+path,{method,credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'monitor'},body:data===undefined?undefined:JSON.stringify(data)});
+ let j=null;try{j=await r.json()}catch{}
+ if(r.status===401&&path!=='accedi'&&path!=='io'){showLogin();throw new Error('Accesso richiesto')}
+ if(!r.ok)throw new Error(j?.errore||'Errore '+r.status);
+ return j;}
+
+let ready=false,me=null,fields=[],goals=[],settings={},days={},editGoal=null,editField=null,dayVals={};
+let reqIn=[],reqOut=[],searchT=0,reg=false,poll=0;
 
 function show(){const v=(location.hash||'#oggi').slice(1);const ok=['oggi','obiettivi','campi','ciao','amici'].includes(v)?v:'oggi';
- document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+ok&&!!db));
+ document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+ok&&ready));
  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===ok));}
 addEventListener('hashchange',show);show();
 
+async function loadFields(){try{fields=await api('campi')}catch{toast('Errore nel leggere i campi')}renderFields()}
+async function loadGoals(){try{goals=await api('obiettivi')}catch{toast('Errore nel leggere gli obiettivi')}renderGoals()}
+
 function renderFields(){
- const box=$('#fieldList');
- box.innerHTML=fields.length?fields.map((f,i)=>`<div class="row"><div><b>${i+1}. ${esc(f.nome)}</b><small>${esc(KIND[f.tipo]||'')}${f.regola?' · '+esc(f.regola):''}</small></div>
+ $('#fieldList').innerHTML=fields.length?fields.map((f,i)=>`<div class="row"><div><b>${i+1}. ${esc(f.nome)}</b><small>${esc(KIND[f.tipo]||'')}${f.regola?' · '+esc(f.regola):''}</small></div>
   <div class="yn"><button class="ghost" data-up="${esc(f.id)}" ${i?'':'disabled'} aria-label="Sposta su">↑</button><button data-ef="${esc(f.id)}">Modifica</button><button class="ghost" data-df="${esc(f.id)}">Elimina</button></div></div>`).join('')
   :'<p class="msg">Nessun campo ancora. Aggiungine uno qui sotto o parti da un modello.</p>';
  $('#tplBox').innerHTML=fields.length?'':'<button id="useTpl">Usa il modello del monitoraggio serale</button>';
  renderDay();renderCiao();}
-function renderGoals(){
- const list=[...goals].sort((a,b)=>(a.scadenza||'9').localeCompare(b.scadenza||'9'));
- $('#goalList').innerHTML=list.length?list.map(g=>{const p=Math.max(0,Math.min(100,Number(g.progresso)||0));
-  return `<div class="goal"><div class="top"><b style="font-size:18px">${esc(g.titolo)}</b><span class="tag">${esc(g.orizzonte)}${g.scadenza?' · entro '+esc(g.scadenza.split('-').reverse().join('/')):''}</span></div>
+function goalHTML(g,edit){const p=Math.max(0,Math.min(100,Number(g.progresso)||0));
+ return `<div class="goal"><div class="top"><b style="font-size:18px">${esc(g.titolo)}</b><span class="tag">${esc(g.orizzonte||'')}${g.scadenza?' · entro '+esc(fmtD(g.scadenza)):''}</span></div>
   ${g.nota?`<small class="note">${esc(g.nota)}</small>`:''}<div class="bar"><span style="width:${p}%"></span></div>
-  <div class="yn"><small class="note" style="flex:1;align-self:center">${p}% fatto</small><button data-eg="${esc(g.id)}">Aggiorna</button><button class="ghost" data-dg="${esc(g.id)}">Elimina</button></div></div>`}).join('')
-  :'<p class="msg">Nessun obiettivo. Scrivi il primo qui sotto: piccolo e con una data.</p>';
+  <div class="yn"><small class="note" style="flex:1;align-self:center">${p}% fatto</small>${edit?`<button data-eg="${esc(g.id)}">Aggiorna</button><button class="ghost" data-dg="${esc(g.id)}">Elimina</button>`:''}</div></div>`}
+function renderGoals(){
+ $('#goalList').innerHTML=goals.length?goals.map(g=>goalHTML(g,true)).join(''):'<p class="msg">Nessun obiettivo. Scrivi il primo qui sotto: piccolo e con una data.</p>';
  renderCiao();}
 function renderDay(){
  const d=$('#day').value||today();
@@ -237,96 +248,51 @@ function renderCiao(){$('#ciaoOut').textContent=ciaoText();}
 function skillText(){const cmd=(settings.cmd||'ciao').replace(/[^a-z0-9-]/gi,'').toLowerCase()||'ciao';
  const g=goals.length?'\n\nObiettivi di riferimento:\n'+goals.map(x=>'- '+x.titolo+(x.scadenza?' (entro '+x.scadenza+')':'')).join('\n'):'';
  return `---\nname: ${cmd}\ndescription: Usa quando scrivo /${cmd}: rispondi solo con l'elenco dei campi da dire nel check-in serale.\n---\n\nQuando scrivo /${cmd}, rispondi solo con questo testo, senza aggiungere altro:\n\n${ciaoText()}${g}\n`;}
-
 async function copy(t){try{await navigator.clipboard.writeText(t);toast('Copiato')}catch{toast('Copia non riuscita: seleziona il testo a mano')}}
 
 async function loadDay(){const d=$('#day').value||today();
- try{const s=await db.doc(base+'/lists/giorni/'+d).get();const x=s.exists?s.data():{};dayVals={...(x.valori||{})};$('#dayNote').value=x.note||'';}catch{dayVals={}}
- const from=addDays(d,-6);
- try{const q=await db.collection(base+'/lists/giorni').where('data','>=',from).where('data','<=',d).get();q.docs.forEach(s=>{days[s.data().data]=s.data()})}catch{}
+ try{const x=await api('giorni/'+d);dayVals={...(x.valori||{})};$('#dayNote').value=x.note||''}catch{dayVals={}}
+ try{(await api(`giorni?da=${addDays(d,-6)}&a=${d}`)).forEach(x=>{days[x.data]=x})}catch{}
  renderDay();}
 
-document.addEventListener('click',async e=>{
- const b=e.target.closest('button');if(!b)return;
- if(b.id==='loginBtn'){try{await firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider())}catch(err){if(err?.code==='auth/popup-blocked'||err?.code==='auth/operation-not-supported-in-this-environment')firebase.auth().signInWithRedirect(new firebase.auth.GoogleAuthProvider());else toast('Accesso non riuscito')}return}
- if(!db)return;
- if(b.id==='logoutBtn'){await firebase.auth().signOut();location.reload();return}
- if(b.id==='exportBtn'){try{const all=await db.collection(base+'/lists/giorni').get();const out={impostazioni:settings,campi:fields,obiettivi:goals,giorni:all.docs.map(x=>x.data())};
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:'application/json'}));a.download='monitor-'+today()+'.json';a.click();toast('Esportato')}catch{toast('Esportazione non riuscita')}return}
- if(b.dataset.sn){document.querySelectorAll('[data-in]').forEach(i=>dayVals[i.dataset.in]=i.value);const id=b.dataset.sn;dayVals[id]=dayVals[id]===b.dataset.val?'':b.dataset.val;renderDay();return}
- if(b.id==='saveDay'){document.querySelectorAll('[data-in]').forEach(i=>dayVals[i.dataset.in]=i.value);const d=$('#day').value||today();
-  const doc={data:d,valori:dayVals,note:$('#dayNote').value,salvato:new Date().toISOString()};
-  try{await db.doc(base+'/lists/giorni/'+d).set(doc);days[d]=doc;renderDay();toast('Giornata salvata')}catch{toast('Salvataggio non riuscito')}return}
- if(b.id==='saveGoal'){const t=$('#gT').value.trim();if(!t){toast('Scrivi l\'obiettivo');return}
-  const id=editGoal||uid();const g={id,titolo:t,orizzonte:$('#gK').value,scadenza:$('#gD').value,progresso:Number($('#gP').value)||0,nota:$('#gN').value.trim()};
-  try{await db.collection(base+'/lists/obiettivi').doc(id).set(g);resetGoal();toast('Obiettivo salvato')}catch{toast('Salvataggio non riuscito')}return}
- if(b.id==='cancelGoal'){resetGoal();return}
- if(b.dataset.eg){const g=goals.find(x=>x.id===b.dataset.eg);if(!g)return;editGoal=g.id;$('#gT').value=g.titolo;$('#gK').value=g.orizzonte;$('#gD').value=g.scadenza||'';$('#gP').value=g.progresso;$('#gN').value=g.nota||'';$('#goalFormT').textContent='Aggiorna obiettivo';$('#cancelGoal').hidden=false;$('#gP').focus();return}
- if(b.dataset.dg){if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Conferma';return}try{await db.collection(base+'/lists/obiettivi').doc(b.dataset.dg).delete()}catch{toast('Non eliminato')}return}
- if(b.id==='saveField'){const n=$('#fN').value.trim();if(!n){toast('Dai un nome al campo');return}
-  const old=fields.find(x=>x.id===editField);const id=editField||uid();
-  const f={id,nome:n,tipo:$('#fK').value,regola:$('#fR').value.trim(),ordine:old?old.ordine:(fields.length?Math.max(...fields.map(x=>x.ordine||0))+1:1)};
-  try{await db.collection(base+'/lists/campi').doc(id).set(f);resetField();toast('Campo salvato')}catch{toast('Salvataggio non riuscito')}return}
- if(b.id==='cancelField'){resetField();return}
- if(b.dataset.ef){const f=fields.find(x=>x.id===b.dataset.ef);if(!f)return;editField=f.id;$('#fN').value=f.nome;$('#fK').value=f.tipo;$('#fR').value=f.regola||'';$('#fieldFormT').textContent='Modifica campo';$('#cancelField').hidden=false;$('#fN').focus();return}
- if(b.dataset.df){if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Conferma';return}try{await db.collection(base+'/lists/campi').doc(b.dataset.df).delete()}catch{toast('Non eliminato')}return}
- if(b.dataset.up){const i=fields.findIndex(x=>x.id===b.dataset.up);if(i<1)return;const a=fields[i],c=fields[i-1];
-  try{await db.collection(base+'/lists/campi').doc(a.id).update({ordine:c.ordine});await db.collection(base+'/lists/campi').doc(c.id).update({ordine:a.ordine})}catch{toast('Non spostato')}return}
- if(b.id==='useTpl'){b.disabled=true;try{for(let i=0;i<TEMPLATE.length;i++){const id=uid();const [nome,tipo,regola]=TEMPLATE[i];await db.collection(base+'/lists/campi').doc(id).set({id,nome,tipo,regola,ordine:i+1})}toast('Modello caricato')}catch{toast('Non riuscito');b.disabled=false}return}
- if(b.id==='saveSet'){const s={cmd:$('#sCmd').value.trim()||'ciao',nome:$('#sName').value.trim(),intro:$('#sIntro').value.trim()};
-  try{await db.doc(base+'/impostazioni').set(s);settings=s;renderCiao();hello();toast('Impostazioni salvate')}catch{toast('Salvataggio non riuscito')}return}
- if(b.id==='copyCiao'){copy(ciaoText());return}
- if(b.id==='copySkill'){copy(skillText());return}
-});
-
 // ---- Amici ----
-const fmtD=s=>s?s.split('-').reverse().join('/'):'';
-const avatar=(foto,nome)=>foto&&/^https:\/\//.test(foto)?`<img src="${esc(foto)}" alt="" referrerpolicy="no-referrer">`:`<span class="av">${esc((nome||'?').charAt(0).toUpperCase())}</span>`;
-const friendsList=()=>[...reqIn.filter(r=>r.stato==='accettata').map(r=>({uid:r.da,nome:r.daNome,foto:r.daFoto,id:r.id})),
- ...reqOut.filter(r=>r.stato==='accettata').map(r=>({uid:r.a,nome:r.aNome,foto:r.aFoto,id:r.id}))];
-const relation=u=>{const i=reqIn.find(r=>r.da===u),o=reqOut.find(r=>r.a===u);const r=i||o;if(!r)return null;return r.stato==='accettata'?'amico':i?'in':'out'};
+const av=n=>`<span class="av">${esc((n||'?').charAt(0).toUpperCase())}</span>`;
+const person=(n,extra='')=>`<div class="person">${av(n)}<div><b>${esc(n||'Senza nome')}</b>${extra}</div></div>`;
+const friendsList=()=>[...reqIn,...reqOut].filter(r=>r.stato==='accettata');
+const relation=u=>{const i=reqIn.find(r=>r.id===u),o=reqOut.find(r=>r.id===u);const r=i||o;if(!r)return null;return r.stato==='accettata'?'amico':i?'in':'out'};
+async function loadSocial(){try{const r=await api('richieste');reqIn=r.ricevute;reqOut=r.inviate}catch{}renderSocial()}
 function renderSocial(){
  const pend=reqIn.filter(r=>r.stato==='in attesa');
  document.querySelector('#nav a[data-v=amici]').innerHTML='Amici'+(pend.length?`<span class="badge">${pend.length}</span>`:'');
- $('#incoming').innerHTML=pend.length?'<h2 style="margin-top:28px">Richieste ricevute</h2>'+pend.map(r=>`<div class="row"><div class="person">${avatar(r.daFoto,r.daNome)}<b>${esc(r.daNome||'Senza nome')}</b></div>
-  <div class="yn"><button class="pri" data-acc="${esc(r.id)}">Accetta</button><button class="ghost" data-rm="${esc(r.id)}">Rifiuta</button></div></div>`).join(''):'';
+ $('#incoming').innerHTML=pend.length?'<h2 style="margin-top:28px">Richieste ricevute</h2>'+pend.map(r=>`<div class="row">${person(r.nome)}
+  <div class="yn"><button class="pri" data-acc="${r.id}">Accetta</button><button class="ghost" data-rm="${r.id}">Rifiuta</button></div></div>`).join(''):'';
  const fr=friendsList();
- $('#friends').innerHTML=fr.length?fr.map(f=>`<div class="row"><div class="person">${avatar(f.foto,f.nome)}<b>${esc(f.nome||'Senza nome')}</b></div>
-  <div class="yn"><button class="pri" data-see="${esc(f.uid)}">Vedi andamento</button><button class="ghost" data-rm="${esc(f.id)}">Togli</button></div></div>`).join('')
+ $('#friends').innerHTML=fr.length?fr.map(f=>`<div class="row">${person(f.nome)}
+  <div class="yn"><button class="pri" data-see="${f.id}">Vedi andamento</button><button class="ghost" data-rm="${f.id}">Togli</button></div></div>`).join('')
   :'<p class="msg">Nessun amico ancora. Cerca qualcuno qui sopra e mandagli una richiesta.</p>';
  const out=reqOut.filter(r=>r.stato==='in attesa');
- $('#outgoing').innerHTML=out.length?'<h2 style="margin-top:28px">Richieste inviate</h2>'+out.map(r=>`<div class="row"><div class="person">${avatar(r.aFoto,r.aNome)}<div><b>${esc(r.aNome||'Senza nome')}</b><small class="note" style="display:block">in attesa</small></div></div>
-  <div class="yn"><button class="ghost" data-rm="${esc(r.id)}">Annulla</button></div></div>`).join(''):'';
+ $('#outgoing').innerHTML=out.length?'<h2 style="margin-top:28px">Richieste inviate</h2>'+out.map(r=>`<div class="row">${person(r.nome,'<small class="note" style="display:block">in attesa</small>')}
+  <div class="yn"><button class="ghost" data-rm="${r.id}">Annulla</button></div></div>`).join(''):'';
  search();}
 async function search(){
- const q=$('#q').value.trim().toLowerCase();const box=$('#results');
+ const q=$('#q').value.trim();const box=$('#results');
  if(q.length<2){box.innerHTML=q?'<p class="note">Scrivi almeno 2 lettere.</p>':'';return}
  const t=++searchT;
- try{const r=await db.collection('profili').orderBy('nomeLower').startAt(q).endAt(q+'\uf8ff').limit(10).get();if(t!==searchT)return;
-  const list=r.docs.map(x=>x.data()).filter(x=>x.uid!==me);
-  box.innerHTML=list.length?list.map(x=>{const rel=relation(x.uid);
-   const act=rel==='amico'?`<button data-see="${esc(x.uid)}">Vedi andamento</button>`:rel==='out'?'<small class="note">Richiesta inviata</small>':rel==='in'?`<button class="pri" data-acc="${esc(reqIn.find(r=>r.da===x.uid).id)}">Accetta</button>`
-    :`<button class="pri" data-req="${esc(x.uid)}">Invia richiesta</button>`;
-   return `<div class="row"><div class="person">${avatar(x.foto,x.nome)}<b>${esc(x.nome||'Senza nome')}</b></div><div class="yn">${act}</div></div>`}).join('')
-   :'<p class="msg">Nessuno con questo nome.</p>';
+ try{const list=await api('utenti?q='+encodeURIComponent(q));if(t!==searchT)return;
+  box.innerHTML=list.length?list.map(x=>{const rel=relation(x.id);
+   const act=rel==='amico'?`<button data-see="${x.id}">Vedi andamento</button>`:rel==='out'?'<small class="note">Richiesta inviata</small>':rel==='in'?`<button class="pri" data-acc="${x.id}">Accetta</button>`
+    :`<button class="pri" data-req="${x.id}">Invia richiesta</button>`;
+   return `<div class="row">${person(x.nome)}<div class="yn">${act}</div></div>`}).join(''):'<p class="msg">Nessuno con questo nome.</p>';
  }catch{box.innerHTML='<p class="msg">Ricerca non riuscita.</p>'}}
-$('#q').addEventListener('input',()=>{clearTimeout(search.t);search.t=setTimeout(()=>db&&search(),250)});
-async function sendReq(u){
- try{const p=await db.doc('profili/'+u).get();const x=p.exists?p.data():{};
-  await db.doc('richieste/'+me+'_'+u).set({id:me+'_'+u,da:me,a:u,stato:'in attesa',daNome:profile.nome||'',daFoto:profile.foto||'',aNome:x.nome||'',aFoto:x.foto||'',creata:new Date().toISOString()});
-  toast('Richiesta inviata')}catch{toast('Richiesta non inviata')}}
+$('#q').addEventListener('input',()=>{clearTimeout(search.t);search.t=setTimeout(()=>ready&&search(),250)});
 async function seeFriend(u){
- const f=friendsList().find(x=>x.uid===u);if(!f)return;
+ const f=friendsList().find(x=>x.id===u);if(!f)return;
  const v=$('#friendView');$('#friendHome').hidden=true;v.hidden=false;
- v.innerHTML=`<div class="acts" style="margin-top:0"><button class="ghost" data-back="1">← Torna agli amici</button></div><div class="person" style="margin:8px 0 16px">${avatar(f.foto,f.nome)}<h2 style="margin:0">${esc(f.nome||'Senza nome')}</h2></div><p class="msg">Carico…</p>`;
- const b='data/users/'+u,end=today(),from=addDays(end,-13);
+ v.innerHTML=`<div class="acts" style="margin-top:0"><button class="ghost" data-back="1">← Torna agli amici</button></div><div style="margin:8px 0 16px">${person(f.nome)}</div><p class="msg">Carico…</p>`;
+ const end=today(),dates=[...Array(14)].map((_,i)=>addDays(end,i-13));
  try{
-  const [c,g,d]=await Promise.all([db.collection(b+'/lists/campi').orderBy('ordine').get(),db.collection(b+'/lists/obiettivi').get(),
-   db.collection(b+'/lists/giorni').where('data','>=',from).where('data','<=',end).get()]);
-  const cf=c.docs.map(x=>x.data()),gl=g.docs.map(x=>x.data()).sort((a,b)=>(a.scadenza||'9').localeCompare(b.scadenza||'9'));
-  const dd={};d.docs.forEach(x=>{dd[x.data().data]=x.data()});
-  const dates=[...Array(14)].map((_,i)=>addDays(end,i-13));
-  const goalsH=gl.length?gl.map(x=>{const p=Math.max(0,Math.min(100,Number(x.progresso)||0));return `<div class="goal"><div class="top"><b>${esc(x.titolo)}</b><span class="tag">${esc(x.orizzonte||'')}${x.scadenza?' · entro '+esc(fmtD(x.scadenza)):''}</span></div>${x.nota?`<small class="note">${esc(x.nota)}</small>`:''}<div class="bar"><span style="width:${p}%"></span></div><small class="note">${p}% fatto</small></div>`}).join(''):'<p class="msg">Nessun obiettivo impostato.</p>';
+  const r=await api(`amici/${u}?da=${dates[0]}&a=${end}`);const cf=r.campi,dd={};r.giorni.forEach(x=>{dd[x.data]=x});
+  const goalsH=r.obiettivi.length?r.obiettivi.map(x=>goalHTML(x,false)).join(''):'<p class="msg">Nessun obiettivo impostato.</p>';
   const habits=cf.length?cf.map(x=>{const k=x.tipo==='sn'?x.id:x.id+':ok';const vals=dates.map(dt=>dd[dt]?.valori?.[k]);const si=vals.filter(z=>z==='sì').length,tot=vals.filter(z=>z==='sì'||z==='no').length;
    return `<div class="fgrid"><div><b>${esc(x.nome)}</b>${x.regola?`<small class="note" style="display:block">${esc(x.regola)}</small>`:''}<div class="dots" title="Ultimi 14 giorni">${vals.map(z=>`<i class="${z==='sì'?'y':z==='no'?'n':''}"></i>`).join('')}</div></div><span class="pct">${tot?Math.round(si/tot*100)+'% sì':'—'}</span></div>`}).join(''):'<p class="msg">Nessun campo impostato.</p>';
   const notes=dates.slice().reverse().filter(dt=>dd[dt]&&(dd[dt].note||cf.some(x=>x.tipo!=='sn'&&dd[dt].valori?.[x.id]))).map(dt=>{
@@ -334,45 +300,69 @@ async function seeFriend(u){
    return `<div class="goal"><b>${esc(fmtD(dt))}</b>${extra?`<div>${extra}</div>`:''}${dd[dt].note?`<small class="note">${esc(dd[dt].note)}</small>`:''}</div>`}).join('');
   v.querySelector('.msg').outerHTML=`<h2>Obiettivi</h2>${goalsH}<h2 style="margin-top:28px">Andamento ultimi 14 giorni</h2>${habits}${notes?`<h2 style="margin-top:28px">Note e dettagli</h2>${notes}`:''}`;
  }catch{const m=v.querySelector('.msg');if(m)m.textContent='Non riesco a leggere i suoi dati. Forse l\'amicizia è stata tolta.'}}
-function startSocial(user){
- db.doc('profili/'+me).get().then(s=>{const x=s.exists?s.data():{};
-  profile={uid:me,nome:x.nome||user.displayName||'',foto:user.photoURL||''};profile.nomeLower=profile.nome.toLowerCase();
-  $('#pubName').value=profile.nome;return db.doc('profili/'+me).set(profile)}).catch(()=>{});
- db.collection('richieste').where('a','==',me).onSnapshot(s=>{reqIn=s.docs.map(x=>x.data());renderSocial()},()=>{});
- db.collection('richieste').where('da','==',me).onSnapshot(s=>{reqOut=s.docs.map(x=>x.data());renderSocial()},()=>{});}
+
+// ---- Azioni ----
 document.addEventListener('click',async e=>{
- const b=e.target.closest('button');if(!b||!db)return;
- if(b.dataset.req){b.disabled=true;await sendReq(b.dataset.req);return}
- if(b.dataset.acc){try{await db.doc('richieste/'+b.dataset.acc).update({stato:'accettata',accettata:new Date().toISOString()});toast('Ora siete amici')}catch{toast('Non riuscito')}return}
- if(b.dataset.rm){if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Conferma';return}try{await db.doc('richieste/'+b.dataset.rm).delete();toast('Fatto')}catch{toast('Non riuscito')}return}
- if(b.dataset.see){location.hash='#amici';seeFriend(b.dataset.see);return}
+ const b=e.target.closest('button');if(!b)return;
+ if(b.id==='toggleReg'){reg=!reg;$('#nomeBox').hidden=!reg;$('#loginT').textContent=reg?'Crea un account':'Entra';$('#loginBtn').textContent=reg?'Registrati':'Entra';
+  b.textContent=reg?'Hai già un account? Entra':'Non hai un account? Registrati';$('#lPw').autocomplete=reg?'new-password':'current-password';$('#loginErr').textContent='';return}
+ if(!ready)return;
+ const n=Number(b.dataset.req||b.dataset.acc||b.dataset.rm||b.dataset.see||0);
+ try{
+ if(b.id==='logoutBtn'){await api('esci','POST');location.reload();return}
+ if(b.id==='exportBtn'){const out=await api('esporta');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:'application/json'}));a.download='monitor-'+today()+'.json';a.click();toast('Esportato');return}
+ if(b.dataset.sn){document.querySelectorAll('[data-in]').forEach(i=>dayVals[i.dataset.in]=i.value);const id=b.dataset.sn;dayVals[id]=dayVals[id]===b.dataset.val?'':b.dataset.val;renderDay();return}
+ if(b.id==='saveDay'){document.querySelectorAll('[data-in]').forEach(i=>dayVals[i.dataset.in]=i.value);const d=$('#day').value||today();
+  const doc={data:d,valori:dayVals,note:$('#dayNote').value};await api('giorni/'+d,'PUT',doc);days[d]=doc;renderDay();toast('Giornata salvata');return}
+ if(b.id==='saveGoal'){const t=$('#gT').value.trim();if(!t){toast('Scrivi l\'obiettivo');return}
+  const id=editGoal||uid();await api('obiettivi/'+id,'PUT',{titolo:t,orizzonte:$('#gK').value,scadenza:$('#gD').value,progresso:Number($('#gP').value)||0,nota:$('#gN').value.trim()});
+  resetGoal();await loadGoals();toast('Obiettivo salvato');return}
+ if(b.id==='cancelGoal'){resetGoal();return}
+ if(b.dataset.eg){const g=goals.find(x=>x.id===b.dataset.eg);if(!g)return;editGoal=g.id;$('#gT').value=g.titolo;$('#gK').value=g.orizzonte;$('#gD').value=g.scadenza||'';$('#gP').value=g.progresso;$('#gN').value=g.nota||'';$('#goalFormT').textContent='Aggiorna obiettivo';$('#cancelGoal').hidden=false;$('#gP').focus();return}
+ if(b.dataset.dg){if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Conferma';return}await api('obiettivi/'+b.dataset.dg,'DELETE');await loadGoals();return}
+ if(b.id==='saveField'){const nm=$('#fN').value.trim();if(!nm){toast('Dai un nome al campo');return}
+  const old=fields.find(x=>x.id===editField);const id=editField||uid();
+  await api('campi/'+id,'PUT',{nome:nm,tipo:$('#fK').value,regola:$('#fR').value.trim(),ordine:old?old.ordine:(fields.length?Math.max(...fields.map(x=>x.ordine||0))+1:1)});
+  resetField();await loadFields();toast('Campo salvato');return}
+ if(b.id==='cancelField'){resetField();return}
+ if(b.dataset.ef){const f=fields.find(x=>x.id===b.dataset.ef);if(!f)return;editField=f.id;$('#fN').value=f.nome;$('#fK').value=f.tipo;$('#fR').value=f.regola||'';$('#fieldFormT').textContent='Modifica campo';$('#cancelField').hidden=false;$('#fN').focus();return}
+ if(b.dataset.df){if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Conferma';return}await api('campi/'+b.dataset.df,'DELETE');await loadFields();return}
+ if(b.dataset.up){const i=fields.findIndex(x=>x.id===b.dataset.up);if(i<1)return;const a=fields[i],c=fields[i-1];
+  await api('campi/'+a.id,'PUT',{...a,ordine:c.ordine});await api('campi/'+c.id,'PUT',{...c,ordine:a.ordine});await loadFields();return}
+ if(b.id==='useTpl'){b.disabled=true;for(let i=0;i<TEMPLATE.length;i++){const [nome,tipo,regola]=TEMPLATE[i];await api('campi/'+uid(),'PUT',{nome,tipo,regola,ordine:i+1})}await loadFields();toast('Modello caricato');return}
+ if(b.id==='saveSet'){settings=await api('impostazioni','PUT',{cmd:$('#sCmd').value.trim()||'ciao',nome:$('#sName').value.trim(),intro:$('#sIntro').value.trim()});renderCiao();hello();toast('Impostazioni salvate');return}
+ if(b.id==='copyCiao'){copy(ciaoText());return}
+ if(b.id==='copySkill'){copy(skillText());return}
+ if(b.dataset.req){b.disabled=true;await api('richieste','POST',{a:n});await loadSocial();toast('Richiesta inviata');return}
+ if(b.dataset.acc){await api(`richieste/${n}/accetta`,'POST');await loadSocial();toast('Ora siete amici');return}
+ if(b.dataset.rm){if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Conferma';return}await api('richieste/'+n,'DELETE');await loadSocial();toast('Fatto');return}
+ if(b.dataset.see){location.hash='#amici';seeFriend(n);return}
  if(b.dataset.back){$('#friendView').hidden=true;$('#friendHome').hidden=false;return}
- if(b.id==='savePub'){const n=$('#pubName').value.trim();if(!n){toast('Scrivi un nome');return}
-  profile={...profile,nome:n,nomeLower:n.toLowerCase()};
-  try{await db.doc('profili/'+me).set(profile);await Promise.all(reqOut.map(r=>db.doc('richieste/'+r.id).update({daNome:n}).catch(()=>{})));toast('Nome salvato')}catch{toast('Non salvato')}return}
+ if(b.id==='savePub'){const nm=$('#pubName').value.trim();if(!nm){toast('Scrivi un nome');return}await api('profilo','PUT',{nome:nm});me.nome=nm;toast('Nome salvato');return}
+ }catch(err){toast(err.message||'Operazione non riuscita');if(b.dataset.req)b.disabled=false}
 });
 function resetGoal(){editGoal=null;['#gT','#gD','#gN'].forEach(s=>$(s).value='');$('#gP').value=0;$('#goalFormT').textContent='Nuovo obiettivo';$('#cancelGoal').hidden=true}
 function resetField(){editField=null;['#fN','#fR'].forEach(s=>$(s).value='');$('#fK').value='sn';$('#fieldFormT').textContent='Nuovo campo';$('#cancelField').hidden=true}
-function hello(){$('#hello').textContent=settings.nome?`Ciao ${settings.nome}: i tuoi obiettivi e il tuo check-in serale.`:'I tuoi obiettivi e il tuo check-in serale, con il tuo account.'}
+function hello(){const n=settings.nome||me?.nome;$('#hello').textContent=n?`Ciao ${n}: i tuoi obiettivi e il tuo check-in serale.`:'I tuoi obiettivi e il tuo check-in serale, con il tuo account.'}
 $('#day').value=today();
-$('#day').addEventListener('change',()=>db&&loadDay());
+$('#day').addEventListener('change',()=>ready&&loadDay());
 
-(()=>{
- if(!window.FIREBASE_CONFIG||!FIREBASE_CONFIG.apiKey){$('#status').textContent='Manca la configurazione Firebase: compila firebase-config.js.';return}
- firebase.initializeApp(FIREBASE_CONFIG);
- firebase.auth().onAuthStateChanged(async user=>{
-  if(!user){$('#status').hidden=true;$('#login').hidden=false;return}
-  $('#login').hidden=true;$('#status').hidden=false;$('#status').textContent='Accesso in corso…';
-  me=user.uid;base='data/users/'+me;db=firebase.firestore();
-  $('#status').hidden=true;show();
-  db.collection(base+'/lists/campi').orderBy('ordine').onSnapshot(s=>{fields=s.docs.map(x=>x.data());renderFields()},()=>toast('Errore nel leggere i campi'));
-  db.collection(base+'/lists/obiettivi').onSnapshot(s=>{goals=s.docs.map(x=>x.data());renderGoals()},()=>toast('Errore nel leggere gli obiettivi'));
-  try{const s=await db.doc(base+'/impostazioni').get();settings=s.exists?{...s.data()}:{};}catch{settings={}}
-  $('#sCmd').value=settings.cmd||'';$('#sName').value=settings.nome||'';$('#sIntro').value=settings.intro||'';hello();renderCiao();
-  loadDay();
-  startSocial(user);
- });
-})();
+function showLogin(){ready=false;clearInterval(poll);show();$('#status').hidden=true;$('#login').hidden=false}
+$('#login').addEventListener('submit',async e=>{
+ e.preventDefault();$('#loginErr').textContent='';$('#loginBtn').disabled=true;
+ try{me=await api(reg?'registrati':'accedi','POST',{email:$('#lEmail').value,password:$('#lPw').value,nome:$('#lNome').value});$('#lPw').value='';start()}
+ catch(err){$('#loginErr').textContent=err.message}finally{$('#loginBtn').disabled=false}});
+
+async function start(){
+ $('#login').hidden=true;$('#status').hidden=true;ready=true;show();
+ $('#pubName').value=me.nome||'';
+ try{settings=await api('impostazioni')}catch{settings={}}
+ $('#sCmd').value=settings.cmd||'';$('#sName').value=settings.nome||'';$('#sIntro').value=settings.intro||'';hello();
+ await Promise.all([loadFields(),loadGoals(),loadSocial()]);loadDay();
+ clearInterval(poll);poll=setInterval(()=>{if(document.visibilityState==='visible')loadSocial()},30000);}
+
+(async()=>{try{me=await api('io');start()}catch{showLogin()}})();
 }
 </script>
 </body>
