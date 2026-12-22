@@ -8,6 +8,8 @@ import os
 import re
 import sqlite3
 import secrets
+import threading
+import webbrowser
 from datetime import datetime, timezone
 from functools import wraps
 
@@ -94,6 +96,11 @@ def init_db():
     conn = sqlite3.connect(DB_PATH)
     conn.execute("PRAGMA journal_mode = WAL")
     conn.executescript(SCHEMA)
+    # Migrazione: l'obiettivo può essere legato a un campo del check-in
+    colonne = [r[1] for r in conn.execute("PRAGMA table_info(obiettivi)")]
+    if "campo_id" not in colonne:
+        conn.execute("ALTER TABLE obiettivi ADD COLUMN campo_id TEXT")
+        conn.commit()
     conn.close()
 
 
@@ -215,7 +222,7 @@ def leggi_campi(uid):
 
 def leggi_obiettivi(uid):
     rows = db().execute(
-        "SELECT id, titolo, orizzonte, scadenza, progresso, nota FROM obiettivi WHERE utente_id=? ORDER BY COALESCE(NULLIF(scadenza,''),'9')", (uid,))
+        "SELECT id, campo_id, titolo, orizzonte, scadenza, nota FROM obiettivi WHERE utente_id=? ORDER BY COALESCE(NULLIF(scadenza,''),'9')", (uid,))
     return [dict(r) for r in rows]
 
 
@@ -255,6 +262,7 @@ def campo(cid):
         return err("Id non valido")
     if request.method == "DELETE":
         db().execute("DELETE FROM campi WHERE utente_id=? AND id=?", (g.uid, cid))
+        db().execute("DELETE FROM obiettivi WHERE utente_id=? AND campo_id=?", (g.uid, cid))
     else:
         d = body()
         nome, tipo = text(d.get("nome"), 80), d.get("tipo")
@@ -292,14 +300,13 @@ def obiettivo(oid):
             return err("Scrivi l'obiettivo")
         if scad and not DATE_RE.match(scad):
             return err("Scadenza non valida")
-        try:
-            prog = max(0, min(100, int(float(d.get("progresso") or 0))))
-        except (TypeError, ValueError):
-            prog = 0
-        db().execute("INSERT INTO obiettivi (id, utente_id, titolo, orizzonte, scadenza, progresso, nota) VALUES (?,?,?,?,?,?,?) "
-                     "ON CONFLICT(utente_id, id) DO UPDATE SET titolo=excluded.titolo, orizzonte=excluded.orizzonte, "
-                     "scadenza=excluded.scadenza, progresso=excluded.progresso, nota=excluded.nota",
-                     (oid, g.uid, titolo, text(d.get("orizzonte"), 40), scad, prog, text(d.get("nota"), 300)))
+        campo_id = text(d.get("campo_id"), 40)
+        if campo_id and not db().execute("SELECT 1 FROM campi WHERE utente_id=? AND id=?", (g.uid, campo_id)).fetchone():
+            return err("Campo non trovato")
+        db().execute("INSERT INTO obiettivi (id, utente_id, campo_id, titolo, orizzonte, scadenza, nota) VALUES (?,?,?,?,?,?,?) "
+                     "ON CONFLICT(utente_id, id) DO UPDATE SET campo_id=excluded.campo_id, titolo=excluded.titolo, orizzonte=excluded.orizzonte, "
+                     "scadenza=excluded.scadenza, nota=excluded.nota",
+                     (oid, g.uid, campo_id or None, titolo, text(d.get("orizzonte"), 40), scad, text(d.get("nota"), 300)))
     db().commit()
     return jsonify(ok=True)
 
@@ -427,4 +434,8 @@ init_db()
 
 if __name__ == "__main__":
     app.config["SESSION_COOKIE_SECURE"] = False
-    app.run(debug=True, port=int(os.environ.get("PORT", 5000)))
+    porta = int(os.environ.get("PORT", 5000))
+    # Con il reloader il file gira due volte: apri il browser solo nel processo principale
+    if not os.environ.get("WERKZEUG_RUN_MAIN"):
+        threading.Timer(1.0, webbrowser.open, args=(f"http://127.0.0.1:{porta}",)).start()
+    app.run(debug=True, port=porta)

@@ -49,6 +49,11 @@ label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0 12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin:16px 0}
 .bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin:8px 0}.bar span{display:block;height:100%;background:var(--sea)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin:16px 0}
+.tcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:4px}
+.tcard .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.tcard .top b{font-size:18px}
+.tcard .tbody{flex:1;margin-top:6px}.tcard .tacts{margin-top:12px;justify-content:flex-end;flex-wrap:wrap}
+.cards .wide{grid-column:1/-1}.cards .wide .card{margin:0}
 .goal{padding:14px 0;border-bottom:1px solid var(--line)}
 .goal .top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .tag{font-size:13px;background:var(--sand);padding:2px 10px;border-radius:20px;white-space:nowrap}
@@ -121,18 +126,8 @@ header h1,header .sub{padding-right:clamp(150px,34vw,300px)}
   </section>
 
   <section class="view" id="v-obiettivi">
+    <p class="note">Scegli un campo del tuo check-in e dai un obiettivo a quello che misuri ogni giorno.</p>
     <div id="goalList"></div>
-    <div class="card">
-      <h2 id="goalFormT">Nuovo obiettivo</h2>
-      <label for="gT">Obiettivo</label><input id="gT" placeholder="Es. 2000 € al mese da remoto">
-      <div class="grid">
-        <div><label for="gK">Orizzonte</label><select id="gK"><option>Settimana</option><option>Mese</option><option selected>Anno</option><option>Lungo termine</option></select></div>
-        <div><label for="gD">Scadenza</label><input type="date" id="gD"></div>
-        <div><label for="gP">Progresso %</label><input type="number" id="gP" min="0" max="100" value="0"></div>
-      </div>
-      <label for="gN">Perché conta</label><input id="gN" placeholder="Facoltativo">
-      <div class="acts"><button class="pri" id="saveGoal">Salva obiettivo</button><button class="ghost" id="cancelGoal" hidden>Annulla</button></div>
-    </div>
   </section>
 
   <section class="view" id="v-campi">
@@ -207,7 +202,7 @@ async function api(path,method='GET',data){
  if(!r.ok)throw new Error(j?.errore||'Errore '+r.status);
  return j;}
 
-let ready=false,me=null,fields=[],goals=[],settings={},days={},editGoal=null,editField=null,dayVals={};
+let ready=false,me=null,fields=[],goals=[],settings={},days={},goalFor=null,editGoal=null,editField=null,dayVals={};
 let reqIn=[],reqOut=[],searchT=0,reg=false,poll=0;
 
 function show(){const v=(location.hash||'#oggi').slice(1);const ok=['oggi','obiettivi','campi','ciao','amici'].includes(v)?v:'oggi';
@@ -218,18 +213,49 @@ addEventListener('hashchange',show);show();
 async function loadFields(){try{fields=await api('campi')}catch{toast('Errore nel leggere i campi')}renderFields()}
 async function loadGoals(){try{goals=await api('obiettivi')}catch{toast('Errore nel leggere gli obiettivi')}renderGoals()}
 
+// Card unica, usata sia in Obiettivi sia in Campi: titolo + etichetta, testo, corpo, azioni.
+// Emoji scelta dalle parole del titolo (italiano); se non ne trova, ricade sul tipo del campo.
+const EMOJI=[['sonno|dorm|letto|riposo','😴'],['corsa|corr|jogging|passi|camminat','🏃'],['allen|palestra|sport|gym|workout|fitness|pesi|nuoto|bici','💪'],['yoga|meditaz|mindful|respir|relax','🧘'],
+ ['programm|codice|codic|sviluppo|software|app\\b','💻'],['studi|lettur|leggere|libro|libri|corso|esame|imparar','📚'],['spes|sold|risparm|euro|entrat|guadagn|stipendi|budget|€|reddito','💰'],
+ ['acqua|idrat|bere|bevut','💧'],['dieta|mangi|cibo|alimenta|calori|pasto|pasti|frutta|verdur','🥗'],['peso|kg|bilancia','⚖️'],['umore|mood|felic|ansia|stress','😊'],
+ ['lavoro|remoto|client|progett|carriera|business','💼'],['famigli|amic|social|coppia|partner|figli','👥'],['fum|sigaret','🚭'],['alcol|vino|birra','🍷'],['caffe','☕'],
+ ['music|chitarr|piano|canto','🎵'],['scrittur|scriver|diario|blog','✍️'],['casa|pulizi|faccende|ordine|bucato','🏠'],['salute|medic|vitamin|dottor|visita','🩺'],['viagg|vacanz','✈️'],['telefon|schermo|social media|tv|netflix','📱']]
+ .map(([k,e])=>[new RegExp(k),e]);
+function emojiFor(txt,tipo){const t=String(txt||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+ for(const [re,e] of EMOJI)if(re.test(t))return e;
+ return {sn:'✅',num:'🔢',txt:'📝'}[tipo]||'🎯'}
+const card=({t,e,tag,sub,body,acts})=>`<div class="tcard"><div class="top"><b>${e?`<span aria-hidden="true">${e}</span> `:''}${esc(t)}</b>${tag?`<span class="tag">${esc(tag)}</span>`:''}</div>
+ ${sub?`<small class="note">${esc(sub)}</small>`:''}<div class="tbody">${body||''}</div><div class="yn tacts">${acts||''}</div></div>`;
+const fieldHead=f=>({t:f.nome,e:emojiFor(f.nome,f.tipo),tag:KIND[f.tipo]||'',sub:f.regola});
 function renderFields(){
- $('#fieldList').innerHTML=fields.length?fields.map((f,i)=>`<div class="row"><div><b>${i+1}. ${esc(f.nome)}</b><small>${esc(KIND[f.tipo]||'')}${f.regola?' · '+esc(f.regola):''}</small></div>
-  <div class="yn"><button class="ghost" data-up="${esc(f.id)}" ${i?'':'disabled'} aria-label="Sposta su">↑</button><button data-ef="${esc(f.id)}">Modifica</button><button class="ghost" data-df="${esc(f.id)}">Elimina</button></div></div>`).join('')
+ $('#fieldList').innerHTML=fields.length?'<div class="cards">'+fields.map((f,i)=>card({...fieldHead(f),
+  body:`<span class="note">Voce ${i+1} del tuo /ciao</span>`,
+  acts:`<button class="ghost" data-up="${esc(f.id)}" ${i?'':'disabled'} aria-label="Sposta su">↑</button><button data-ef="${esc(f.id)}">Modifica</button><button class="ghost" data-df="${esc(f.id)}">Elimina</button>`})).join('')+'</div>'
   :'<p class="msg">Nessun campo ancora. Aggiungine uno qui sotto o parti da un modello.</p>';
  $('#tplBox').innerHTML=fields.length?'':'<button id="useTpl">Usa il modello del monitoraggio serale</button>';
- renderDay();renderCiao();}
-function goalHTML(g,edit){const p=Math.max(0,Math.min(100,Number(g.progresso)||0));
- return `<div class="goal"><div class="top"><b style="font-size:18px">${esc(g.titolo)}</b><span class="tag">${esc(g.orizzonte||'')}${g.scadenza?' · entro '+esc(fmtD(g.scadenza)):''}</span></div>
-  ${g.nota?`<small class="note">${esc(g.nota)}</small>`:''}<div class="bar"><span style="width:${p}%"></span></div>
-  <div class="yn"><small class="note" style="flex:1;align-self:center">${p}% fatto</small>${edit?`<button data-eg="${esc(g.id)}">Aggiorna</button><button class="ghost" data-dg="${esc(g.id)}">Elimina</button>`:''}</div></div>`}
+ renderDay();renderGoals();}
+const goalBody=g=>`<b>${esc(g.titolo)}</b><small class="note" style="display:block">${esc(g.orizzonte||'')}${g.scadenza?' · entro '+esc(fmtD(g.scadenza)):''}</small>${g.nota?`<small class="note" style="display:block">${esc(g.nota)}</small>`:''}`;
+function goalHTML(g,edit,fname){
+ return card({t:fname||'Obiettivo',e:emojiFor(fname||g.titolo),tag:'',body:goalBody(g),
+  acts:edit?`<button data-eg="${esc(g.id)}">Modifica</button><button class="ghost" data-dg="${esc(g.id)}">Elimina</button>`:''})}
+function goalForm(f){const g=goals.find(x=>x.id===editGoal)||{};
+ return `<div class="wide"><div class="card"><h2>Obiettivo per: ${esc(f.nome)}</h2>
+  <label for="gT">Obiettivo</label><input id="gT" value="${esc(g.titolo||'')}" placeholder="Es. Almeno 3 allenamenti a settimana">
+  <div class="grid">
+   <div><label for="gK">Orizzonte</label><select id="gK">${['Settimana','Mese','Anno','Lungo termine'].map(o=>`<option${o===(g.orizzonte||'Mese')?' selected':''}>${o}</option>`).join('')}</select></div>
+   <div><label for="gD">Scadenza</label><input type="date" id="gD" value="${esc(g.scadenza||'')}"></div>
+  </div>
+  <label for="gN">Perché conta</label><input id="gN" value="${esc(g.nota||'')}" placeholder="Facoltativo">
+  <div class="acts"><button class="pri" id="saveGoal">Salva obiettivo</button><button class="ghost" id="cancelGoal">Annulla</button></div></div></div>`}
 function renderGoals(){
- $('#goalList').innerHTML=goals.length?goals.map(g=>goalHTML(g,true)).join(''):'<p class="msg">Nessun obiettivo. Scrivi il primo qui sotto: piccolo e con una data.</p>';
+ const acts=g=>`<button data-eg="${esc(g.id)}">Modifica</button><button class="ghost" data-dg="${esc(g.id)}">Elimina</button>`;
+ const cards=fields.map(f=>{const gs=goals.filter(g=>g.campo_id===f.id);
+  const list=gs.length?gs.map(g=>card({...fieldHead(f),body:goalBody(g),acts:acts(g)})).join('')
+   :card({...fieldHead(f),body:'<span class="note">Nessun obiettivo per questo campo</span>',acts:`<button class="pri" data-gf="${esc(f.id)}">Imposta obiettivo</button>`});
+  return list+(goalFor===f.id?goalForm(f):'')}).join('');
+ const orphans=goals.filter(g=>!g.campo_id||!fields.some(f=>f.id===g.campo_id));
+ $('#goalList').innerHTML=(fields.length?`<div class="cards">${cards}</div>`:'<p class="msg">Prima imposta i tuoi campi nella scheda <a href="#campi">Campi</a>: poi qui scegli a quale dare un obiettivo.</p>')
+  +(orphans.length?'<h2 style="margin-top:28px">Altri obiettivi</h2><div class="cards">'+orphans.map(g=>card({t:'Senza campo',e:emojiFor(g.titolo),body:goalBody(g),acts:acts(g)})+(editGoal===g.id?goalForm({nome:'Altro'}):'')).join('')+'</div>':'');
  renderCiao();}
 function renderDay(){
  const d=$('#day').value||today();
@@ -292,7 +318,7 @@ async function seeFriend(u){
  const end=today(),dates=[...Array(14)].map((_,i)=>addDays(end,i-13));
  try{
   const r=await api(`amici/${u}?da=${dates[0]}&a=${end}`);const cf=r.campi,dd={};r.giorni.forEach(x=>{dd[x.data]=x});
-  const goalsH=r.obiettivi.length?r.obiettivi.map(x=>goalHTML(x,false)).join(''):'<p class="msg">Nessun obiettivo impostato.</p>';
+  const goalsH=r.obiettivi.length?'<div class="cards">'+r.obiettivi.map(x=>goalHTML(x,false,cf.find(c=>c.id===x.campo_id)?.nome)).join('')+'</div>':'<p class="msg">Nessun obiettivo impostato.</p>';
   const habits=cf.length?cf.map(x=>{const k=x.tipo==='sn'?x.id:x.id+':ok';const vals=dates.map(dt=>dd[dt]?.valori?.[k]);const si=vals.filter(z=>z==='sì').length,tot=vals.filter(z=>z==='sì'||z==='no').length;
    return `<div class="fgrid"><div><b>${esc(x.nome)}</b>${x.regola?`<small class="note" style="display:block">${esc(x.regola)}</small>`:''}<div class="dots" title="Ultimi 14 giorni">${vals.map(z=>`<i class="${z==='sì'?'y':z==='no'?'n':''}"></i>`).join('')}</div></div><span class="pct">${tot?Math.round(si/tot*100)+'% sì':'—'}</span></div>`}).join(''):'<p class="msg">Nessun campo impostato.</p>';
   const notes=dates.slice().reverse().filter(dt=>dd[dt]&&(dd[dt].note||cf.some(x=>x.tipo!=='sn'&&dd[dt].valori?.[x.id]))).map(dt=>{
@@ -316,10 +342,11 @@ document.addEventListener('click',async e=>{
  if(b.id==='saveDay'){document.querySelectorAll('[data-in]').forEach(i=>dayVals[i.dataset.in]=i.value);const d=$('#day').value||today();
   const doc={data:d,valori:dayVals,note:$('#dayNote').value};await api('giorni/'+d,'PUT',doc);days[d]=doc;renderDay();toast('Giornata salvata');return}
  if(b.id==='saveGoal'){const t=$('#gT').value.trim();if(!t){toast('Scrivi l\'obiettivo');return}
-  const id=editGoal||uid();await api('obiettivi/'+id,'PUT',{titolo:t,orizzonte:$('#gK').value,scadenza:$('#gD').value,progresso:Number($('#gP').value)||0,nota:$('#gN').value.trim()});
+  const id=editGoal||uid();await api('obiettivi/'+id,'PUT',{campo_id:goalFor||(goals.find(x=>x.id===editGoal)?.campo_id)||'',titolo:t,orizzonte:$('#gK').value,scadenza:$('#gD').value,nota:$('#gN').value.trim()});
   resetGoal();await loadGoals();toast('Obiettivo salvato');return}
  if(b.id==='cancelGoal'){resetGoal();return}
- if(b.dataset.eg){const g=goals.find(x=>x.id===b.dataset.eg);if(!g)return;editGoal=g.id;$('#gT').value=g.titolo;$('#gK').value=g.orizzonte;$('#gD').value=g.scadenza||'';$('#gP').value=g.progresso;$('#gN').value=g.nota||'';$('#goalFormT').textContent='Aggiorna obiettivo';$('#cancelGoal').hidden=false;$('#gP').focus();return}
+ if(b.dataset.gf){goalFor=b.dataset.gf;editGoal=null;renderGoals();$('#gT').focus();return}
+ if(b.dataset.eg){const g=goals.find(x=>x.id===b.dataset.eg);if(!g)return;editGoal=g.id;goalFor=g.campo_id||null;renderGoals();$('#gT').focus();return}
  if(b.dataset.dg){if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Conferma';return}await api('obiettivi/'+b.dataset.dg,'DELETE');await loadGoals();return}
  if(b.id==='saveField'){const nm=$('#fN').value.trim();if(!nm){toast('Dai un nome al campo');return}
   const old=fields.find(x=>x.id===editField);const id=editField||uid();
@@ -342,7 +369,7 @@ document.addEventListener('click',async e=>{
  if(b.id==='savePub'){const nm=$('#pubName').value.trim();if(!nm){toast('Scrivi un nome');return}await api('profilo','PUT',{nome:nm});me.nome=nm;toast('Nome salvato');return}
  }catch(err){toast(err.message||'Operazione non riuscita');if(b.dataset.req)b.disabled=false}
 });
-function resetGoal(){editGoal=null;['#gT','#gD','#gN'].forEach(s=>$(s).value='');$('#gP').value=0;$('#goalFormT').textContent='Nuovo obiettivo';$('#cancelGoal').hidden=true}
+function resetGoal(){editGoal=null;goalFor=null;renderGoals()}
 function resetField(){editField=null;['#fN','#fR'].forEach(s=>$(s).value='');$('#fK').value='sn';$('#fieldFormT').textContent='Nuovo campo';$('#cancelField').hidden=true}
 function hello(){const n=settings.nome||me?.nome;$('#hello').textContent=n?`Ciao ${n}: i tuoi obiettivi e il tuo check-in serale.`:'I tuoi obiettivi e il tuo check-in serale, con il tuo account.'}
 $('#day').value=today();
