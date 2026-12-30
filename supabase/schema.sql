@@ -60,6 +60,50 @@ create table if not exists public.richieste (
 alter table public.obiettivi add column if not exists campo_id text;
 alter table public.obiettivi add column if not exists progresso integer not null default 0;
 
+-- ---------- Limiti contro abusi (testi troppo lunghi, troppe righe) ----------
+
+do $$
+declare c record;
+begin
+  for c in select * from (values
+    ('profili', 'profili_nome_len', $c$char_length(nome) <= 80$c$),
+    ('impostazioni', 'impostazioni_len', $c$char_length(coalesce(cmd, '')) <= 40 and char_length(coalesce(nome, '')) <= 80 and char_length(coalesce(intro, '')) <= 200$c$),
+    ('campi', 'campi_len', $c$char_length(id) <= 40 and char_length(nome) <= 80 and char_length(coalesce(regola, '')) <= 200$c$),
+    ('obiettivi', 'obiettivi_len', $c$char_length(id) <= 40 and char_length(titolo) <= 200 and char_length(coalesce(nota, '')) <= 300 and char_length(coalesce(orizzonte, '')) <= 40 and coalesce(scadenza, '') ~ '^(\d{4}-\d{2}-\d{2})?$'$c$),
+    ('giorni', 'giorni_len', $c$char_length(coalesce(note, '')) <= 2000 and pg_column_size(valori) <= 20000$c$)
+  ) as v(tab, nome, expr) loop
+    if not exists (select 1 from pg_constraint where conname = c.nome) then
+      execute format('alter table public.%I add constraint %I check (%s) not valid', c.tab, c.nome, c.expr);
+    end if;
+  end loop;
+end $$;
+
+-- Massimo di righe per utente: 50 campi, 100 obiettivi, 50 richieste inviate in attesa
+create or replace function public.limite_righe() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare n int; massimo int := tg_argv[0]::int;
+begin
+  if tg_table_name = 'richieste' then
+    select count(*) into n from public.richieste where da = new.da and stato = 'in attesa';
+  else
+    -- un upsert su una riga che esiste già è una modifica, non una riga nuova
+    execute format('select count(*) from public.%I where utente_id = $1 and id = $2', tg_table_name) into n using new.utente_id, new.id;
+    if n > 0 then return new; end if;
+    execute format('select count(*) from public.%I where utente_id = $1', tg_table_name) into n using new.utente_id;
+  end if;
+  if n >= massimo then
+    raise exception 'Limite raggiunto: massimo % elementi', massimo;
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists limite on public.campi;
+create trigger limite before insert on public.campi for each row execute function public.limite_righe('50');
+drop trigger if exists limite on public.obiettivi;
+create trigger limite before insert on public.obiettivi for each row execute function public.limite_righe('100');
+drop trigger if exists limite on public.richieste;
+create trigger limite before insert on public.richieste for each row execute function public.limite_righe('50');
+
 -- ---------- Profilo creato alla registrazione ----------
 
 create or replace function public.nuovo_profilo() returns trigger
