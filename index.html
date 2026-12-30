@@ -109,6 +109,7 @@ header h1,header .sub{padding-right:clamp(150px,34vw,300px)}
     <label for="lPw">Password</label><input id="lPw" type="password" autocomplete="current-password" minlength="8" required>
     <p class="note" id="loginErr" role="alert"></p>
     <div class="acts"><button class="pri" type="submit" id="loginBtn">Entra</button><button class="ghost" type="button" id="toggleReg">Non hai un account? Registrati</button></div>
+    <div class="acts"><button type="button" id="googleBtn">Entra con Google</button></div>
   </form>
   </div>
 
@@ -380,6 +381,11 @@ document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.id==='toggleReg'){reg=!reg;$('#nomeBox').hidden=!reg;$('#loginT').textContent=reg?'Crea un account':'Entra';$('#loginBtn').textContent=reg?'Registrati':'Entra';
   b.textContent=reg?'Hai già un account? Entra':'Non hai un account? Registrati';$('#lPw').autocomplete=reg?'new-password':'current-password';$('#loginErr').textContent='';return}
+ if(b.id==='googleBtn'){$('#loginErr').textContent='';
+  if(!SB){$('#loginErr').textContent='Manca la configurazione Supabase: compila supabase-config.js';return}
+  if(location.protocol==='file:'){$('#loginErr').textContent='Il login con Google funziona solo dal sito (o da un server locale), non aprendo il file dal computer.';return}
+  const r=await SB.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});
+  if(r.error)$('#loginErr').textContent=r.error.message;return}
  if(!ready)return;
  const n=String(b.dataset.req||b.dataset.acc||b.dataset.rm||b.dataset.see||'');
  try{

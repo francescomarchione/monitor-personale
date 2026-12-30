@@ -20,7 +20,8 @@ App web per fissare obiettivi e fare il check-in serale delle abitudini (sonno, 
 
 1. In Supabase apri **SQL Editor**, incolla tutto `supabase/schema.sql` e premi **Run**. Si può rieseguire senza perdere dati.
 2. In **Authentication > URL Configuration** metti come Site URL l'indirizzo del sito, per esempio `https://francescomarchione.github.io/monitor-personale/`.
-3. In **Project Settings > API** copia Project URL e chiave anon/publishable in `supabase-config.js`. La chiave service_role non va mai nel sito.
+3. Per il pulsante "Entra con Google": **Authentication > Providers > Google**, attivalo con Client ID e Secret di Google Cloud (nella console Google aggiungi come redirect URI quello che ti mostra Supabase).
+4. In **Project Settings > API** copia Project URL e chiave anon/publishable in `supabase-config.js`. La chiave service_role non va mai nel sito.
 
 ## Dati
 
