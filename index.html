@@ -65,6 +65,11 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:14px;paddi
 .who{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-8px 0 16px;font-size:14px}
 .who[hidden]{display:none}
 .who button{min-height:36px;padding:0 14px;background:#fff;color:var(--sea);border-color:#fff}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin:16px 0}
+.tcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:4px}
+.tcard .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.tcard .top b{font-size:18px}
+.tcard .tbody{flex:1;margin-top:6px}.tcard .tacts{margin-top:12px;justify-content:flex-end;flex-wrap:wrap}
+.cards .wide{grid-column:1/-1}.cards .wide .card{margin:0}
 .santa{position:absolute;top:-8px;right:0;width:clamp(150px,34vw,300px);height:auto;pointer-events:none}
 .fly{animation:fly 4s ease-in-out infinite}@keyframes fly{50%{transform:translateY(-5px)}}
 header h1,header .sub{padding-right:clamp(150px,34vw,300px)}
@@ -307,9 +312,22 @@ addEventListener('hashchange',show);show();
 async function loadFields(){try{fields=await api('campi')}catch{toast('Errore nel leggere i campi')}renderFields()}
 async function loadGoals(){try{goals=await api('obiettivi')}catch{toast('Errore nel leggere gli obiettivi')}renderGoals()}
 
+const EMOJI=[['sonno|dorm|letto|riposo','😴'],['corsa|corr|jogging|passi|camminat','🏃'],['allen|palestra|sport|gym|workout|fitness|pesi|nuoto|bici','💪'],['yoga|meditaz|mindful|respir|relax','🧘'],
+ ['programm|codice|codic|sviluppo|software|app\\b','💻'],['studi|lettur|leggere|libro|libri|corso|esame|imparar','📚'],['spes|sold|risparm|euro|entrat|guadagn|stipendi|budget|€|reddito','💰'],
+ ['acqua|idrat|bere|bevut','💧'],['dieta|mangi|cibo|alimenta|calori|pasto|pasti|frutta|verdur','🥗'],['peso|kg|bilancia','⚖️'],['umore|mood|felic|ansia|stress','😊'],
+ ['lavoro|remoto|client|progett|carriera|business','💼'],['famigli|amic|social|coppia|partner|figli','👥'],['fum|sigaret','🚭'],['alcol|vino|birra','🍷'],['caffe','☕'],
+ ['music|chitarr|piano|canto','🎵'],['scrittur|scriver|diario|blog','✍️'],['casa|pulizi|faccende|ordine|bucato','🏠'],['salute|medic|vitamin|dottor|visita','🩺'],['viagg|vacanz','✈️'],['telefon|schermo|social media|tv|netflix','📱']]
+ .map(([k,e])=>[new RegExp(k),e]);
+function emojiFor(txt,tipo){const t=String(txt||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+ for(const [re,e] of EMOJI)if(re.test(t))return e;
+ return {sn:'✅',num:'🔢',txt:'📝'}[tipo]||'🎯'}
+const card=({t,e,tag,sub,body,acts})=>`<div class="tcard"><div class="top"><b>${e?`<span aria-hidden="true">${e}</span> `:''}${esc(t)}</b>${tag?`<span class="tag">${esc(tag)}</span>`:''}</div>
+ ${sub?`<small class="note">${esc(sub)}</small>`:''}<div class="tbody">${body||''}</div><div class="yn tacts">${acts||''}</div></div>`;
+const fieldHead=f=>({t:f.nome,e:emojiFor(f.nome,f.tipo),tag:KIND[f.tipo]||'',sub:f.regola});
 function renderFields(){
- $('#fieldList').innerHTML=fields.length?fields.map((f,i)=>`<div class="row"><div><b>${i+1}. ${esc(f.nome)}</b><small>${esc(KIND[f.tipo]||'')}${f.regola?' · '+esc(f.regola):''}</small></div>
-  <div class="yn"><button class="ghost" data-up="${esc(f.id)}" ${i?'':'disabled'} aria-label="Sposta su">↑</button><button data-ef="${esc(f.id)}">Modifica</button><button class="ghost" data-df="${esc(f.id)}">Elimina</button></div></div>`).join('')
+ $('#fieldList').innerHTML=fields.length?'<div class="cards">'+fields.map((f,i)=>card({...fieldHead(f),
+  body:`<span class="note">Voce ${i+1} del tuo /ciao</span>`,
+  acts:`<button class="ghost" data-up="${esc(f.id)}" ${i?'':'disabled'} aria-label="Sposta su">↑</button><button data-ef="${esc(f.id)}">Modifica</button><button class="ghost" data-df="${esc(f.id)}">Elimina</button>`})).join('')+'</div>'
   :'<p class="msg">Nessun campo ancora. Aggiungine uno qui sotto o parti da un modello.</p>';
  $('#tplBox').innerHTML=fields.length?'':'<button id="useTpl">Usa il modello del monitoraggio serale</button>';
  renderDay();renderCiao();}
