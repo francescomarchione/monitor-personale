@@ -11,15 +11,15 @@
 /* VOICE: calmo e personale, un diario serale tascabile, poche parole.
    IDEA: il taccuino del check-in delle 21: una pagina di righe da spuntare.
    PICTURE: Babbo Natale in slitta con le renne in alto a destra; la pagina "Oggi" stessa, righe grandi sì/no con la striscia degli ultimi 7 giorni.
-   COLOUR and TYPE: natalizio: verde abete #1f4d2e in banda, rosso #b3202a, oro #f3e2b3, bianco neve; Manrope 800/400.
+   COLOUR and TYPE: tre colori ad alto contrasto: blu notte #0a1f44, bianco #ffffff, rosso #e3122d; Manrope 800/400.
    LAYOUT: banda blu con titolo e schede, sotto una colonna calma da 760px. */
-:root{color-scheme:light dark;--bg:light-dark(#fffdf8,#10150f);--ink:light-dark(#1d1a17,#f1ede4);--mut:light-dark(#5e5a52,#b3ad9f);
---sea:light-dark(#1f4d2e,#173a23);--sand:light-dark(#f3e2b3,#4a3d1c);--cor:light-dark(#b3202a,#d9434c);--line:light-dark(#ebe4d6,#2a3227);--card:light-dark(#fbf6ec,#161d15);--ok:light-dark(#2e7d45,#5fbf7a)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#061224);--ink:light-dark(#0a1f44,#ffffff);--mut:light-dark(#3b4f73,#c4d0e6);
+--sea:#0a1f44;--sand:light-dark(#e7edf7,#16305c);--cor:light-dark(#e3122d,#ff3b52);--line:light-dark(#c7d2e6,#23406f);--card:light-dark(#f4f7fc,#0d2147);--ok:light-dark(#0a1f44,#ffffff)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
 .band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
-header.band{background:var(--sea);color:#fff;padding-bottom:0;border-bottom:4px solid #d4a72c;background-image:radial-gradient(circle at 12% 30%,#ffffff22 2px,transparent 3px),radial-gradient(circle at 78% 20%,#ffffff1c 2px,transparent 3px),radial-gradient(circle at 45% 70%,#ffffff18 1.5px,transparent 2.5px);background-size:120px 90px,170px 110px,90px 70px}
+header.band{background:var(--sea);color:#fff;padding-bottom:0;border-bottom:5px solid var(--cor);background-image:radial-gradient(circle at 12% 30%,#ffffff22 2px,transparent 3px),radial-gradient(circle at 78% 20%,#ffffff1c 2px,transparent 3px),radial-gradient(circle at 45% 70%,#ffffff18 1.5px,transparent 2.5px);background-size:120px 90px,170px 110px,90px 70px}
 .wrap{max-width:760px;margin:0 auto}
 h1{font-size:clamp(32px,6vw,48px);line-height:1.05;margin:0 0 6px;font-weight:800;text-wrap:balance}
 h2{font-size:22px;margin:0 0 12px;font-weight:800}
@@ -36,11 +36,11 @@ main.band{padding-top:28px}
 .yn{display:flex;gap:6px}
 button{font:inherit;font-weight:600;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
 button.pri{background:var(--cor);border-color:var(--cor);color:#fff}
-button.sel{background:var(--ok);border-color:var(--ok);color:#fff}
+button.sel{background:var(--ok);border-color:var(--ok);color:var(--bg)}
 button.seln{background:var(--cor);border-color:var(--cor);color:#fff}
 button.ck{min-width:84px;border-width:2px;background:none}
 button.ck.y{color:var(--ok);border-color:var(--ok)}button.ck.n{color:var(--cor);border-color:var(--cor)}
-button.ck.y.sel{background:var(--ok);color:#fff}button.ck.n.seln{background:var(--cor);color:#fff}
+button.ck.y.sel{background:var(--ok);color:var(--bg)}button.ck.n.seln{background:var(--cor);color:#fff}
 .ctl{display:flex;flex-direction:column;gap:8px;align-items:flex-end}
 button.ghost{background:none;border-color:transparent;color:var(--mut)}
 input,select,textarea{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
@@ -82,19 +82,19 @@ header h1,header .sub{padding-right:clamp(150px,34vw,300px)}
 <body>
 <header class="band"><div class="wrap" style="position:relative">
   <svg class="santa" viewBox="0 0 300 120" aria-hidden="true">
-  <defs><g id="rd"><path d="M10 44 q4-14 22-14 h18 q10 0 14-8 l4 2 q-2 10-10 14 l-2 6 q-2 4-8 4 h-22 q-6 0-8 4" fill="#8a5a33"/>
-    <path d="M14 50 l-6 18 M22 50 l-2 18 M44 50 l4 18 M52 48 l8 18" stroke="#6b4426" stroke-width="4" stroke-linecap="round"/>
-    <circle cx="66" cy="24" r="3" fill="#e23"/><path d="M60 18 l-4-10 m2 4 l-6-2 M64 16 l2-10 m-1 4 l5-3" stroke="#f3e2b3" stroke-width="2.4" stroke-linecap="round" fill="none"/></g></defs>
+  <defs><g id="rd"><path d="M10 44 q4-14 22-14 h18 q10 0 14-8 l4 2 q-2 10-10 14 l-2 6 q-2 4-8 4 h-22 q-6 0-8 4" fill="#ffffff"/>
+    <path d="M14 50 l-6 18 M22 50 l-2 18 M44 50 l4 18 M52 48 l8 18" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="66" cy="24" r="3" fill="#e3122d"/><path d="M60 18 l-4-10 m2 4 l-6-2 M64 16 l2-10 m-1 4 l5-3" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" fill="none"/></g></defs>
   <g class="fly">
-  <path d="M60 78 Q110 70 150 74" stroke="#f3e2b3" stroke-width="1.5" fill="none"/>
+  <path d="M60 78 Q110 70 150 74" stroke="#ffffff" stroke-width="1.5" fill="none"/>
   <use href="#rd" x="190" y="20" transform="scale(1)"/>
   <use href="#rd" x="118" y="30"/>
-  <path d="M10 86 q-6 14 10 14 h96 q12 0 14-12" stroke="#d4a72c" stroke-width="4" fill="none" stroke-linecap="round"/>
-  <path d="M18 54 h80 q10 0 10 14 v6 q0 10-10 10 h-70 q-14 0-18-14 z" fill="#c3262f"/>
-  <path d="M18 54 h80" stroke="#d4a72c" stroke-width="4"/>
-  <rect x="26" y="42" width="22" height="16" rx="3" fill="#2e7d45"/><path d="M37 42 v16" stroke="#d4a72c" stroke-width="3"/>
-  <circle cx="74" cy="36" r="10" fill="#f6d1b5"/><path d="M62 34 q12-24 26-2 z" fill="#c3262f"/><circle cx="90" cy="30" r="4" fill="#fff"/>
-  <path d="M64 40 q10 18 20 0 q-10 6-20 0" fill="#fff"/><rect x="62" y="44" width="26" height="12" rx="4" fill="#c3262f"/>
+  <path d="M10 86 q-6 14 10 14 h96 q12 0 14-12" stroke="#ffffff" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <path d="M18 54 h80 q10 0 10 14 v6 q0 10-10 10 h-70 q-14 0-18-14 z" fill="#e3122d"/>
+  <path d="M18 54 h80" stroke="#ffffff" stroke-width="4"/>
+  <rect x="26" y="42" width="22" height="16" rx="3" fill="#ffffff"/><path d="M37 42 v16" stroke="#e3122d" stroke-width="3"/>
+  <circle cx="74" cy="36" r="10" fill="#f6d1b5"/><path d="M62 34 q12-24 26-2 z" fill="#e3122d"/><circle cx="90" cy="30" r="4" fill="#fff"/>
+  <path d="M64 40 q10 18 20 0 q-10 6-20 0" fill="#fff"/><rect x="62" y="44" width="26" height="12" rx="4" fill="#e3122d"/>
   </g>
   <g fill="#fff" opacity=".8"><circle cx="250" cy="96" r="1.6"/><circle cx="20" cy="18" r="1.4"/><circle cx="140" cy="10" r="1.2"/><circle cx="286" cy="14" r="1.5"/></g>
 </svg>
