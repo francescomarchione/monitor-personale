@@ -11,22 +11,24 @@ App web per fissare obiettivi e fare il check-in serale delle abitudini (sonno, 
 
 ## Tecnologie
 
-- HTML, CSS e JavaScript senza framework, in un solo file
-- Firebase Authentication (accesso con Google)
-- Cloud Firestore, con regole che isolano i dati di ogni utente e li aprono solo agli amici accettati
-- Hosting su GitHub Pages
+- HTML, CSS e JavaScript senza framework, in un solo file (`index.html`), pubblicato su GitHub Pages
+- [Supabase](https://supabase.com): login con email e password e database Postgres
+- Regole di accesso per riga (RLS) in `supabase/schema.sql`: ognuno scrive solo i propri dati, gli amici accettati li possono leggere
+- Libreria `@supabase/supabase-js` 2.120.0 inclusa in `vendor/supabase.js`
+
+## Configurazione Supabase
+
+1. In Supabase apri **SQL Editor**, incolla tutto `supabase/schema.sql` e premi **Run**. Si può rieseguire senza perdere dati.
+2. In **Authentication > URL Configuration** metti come Site URL l'indirizzo del sito, per esempio `https://francescomarchione.github.io/monitor-personale/`.
+3. In **Project Settings > API** copia Project URL e chiave anon/publishable in `supabase-config.js`. La chiave service_role non va mai nel sito.
+
+## Dati
+
+- `profili`: nome pubblico per la ricerca, creato da solo alla registrazione
+- `impostazioni`, `campi`, `obiettivi`, `giorni`: dati personali
+- `richieste`: amicizie (`in attesa` o `accettata`); si accetta con la funzione `accetta_richiesta`
 
 ## Avvio in locale
 
-1. Crea un progetto su [Firebase](https://console.firebase.google.com), attiva **Authentication > Google** e **Firestore**.
-2. Copia la configurazione web in `firebase-config.js`.
-3. Incolla il contenuto di `firestore.rules` in **Firestore > Regole** e pubblica.
-4. Servi la cartella, ad esempio con `npx serve .`, e aggiungi `localhost` ai domini autorizzati se serve.
-
-## Dati su Firestore
-
-- `data/users/{uid}/...`: impostazioni, campi, obiettivi e giorni di ogni utente.
-- `profili/{uid}`: nome e foto pubblici, usati dalla ricerca.
-- `richieste/{da}_{a}`: richieste di amicizia, con `stato` `in attesa` o `accettata`.
-
-Dopo ogni modifica a `firestore.rules`, incolla di nuovo il file in **Firestore > Regole** e pubblica.
+Servi la cartella, per esempio con `python -m http.server`, e apri http://localhost:8000.
+Aggiungi `http://localhost:8000` tra i Redirect URL di Supabase se usi la conferma via email.
