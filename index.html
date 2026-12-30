@@ -63,7 +63,8 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:14px;paddi
 .fgrid{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .fgrid .pct{font-weight:800;white-space:nowrap}
 .who{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-8px 0 16px;font-size:14px}
-.who[hidden]{display:none}
+.who[hidden],nav[hidden],#hello[hidden]{display:none}
+header.band:has(nav[hidden]){padding-bottom:clamp(40px,6vw,64px)}
 .who button{min-height:36px;padding:0 14px;background:#fff;color:var(--sea);border-color:#fff}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin:16px 0}
 .tcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:4px}
@@ -98,9 +99,9 @@ header h1,header .sub{padding-right:clamp(150px,34vw,300px)}
   <g fill="#fff" opacity=".8"><circle cx="250" cy="96" r="1.6"/><circle cx="20" cy="18" r="1.4"/><circle cx="140" cy="10" r="1.2"/><circle cx="286" cy="14" r="1.5"/></g>
 </svg>
   <h1>Monitor personale</h1>
-  <p class="sub" id="hello">I tuoi obiettivi e il tuo check-in serale, con il tuo account.</p>
+  <p class="sub" id="hello" hidden>I tuoi obiettivi e il tuo check-in serale, con il tuo account.</p>
   <div class="who" id="whoBar" hidden><span id="whoName"></span><button type="button" id="logoutTop">Esci</button></div>
-  <nav id="nav">
+  <nav id="nav" hidden>
     <a href="#oggi" data-v="oggi">Oggi</a>
     <a href="#obiettivi" data-v="obiettivi">Obiettivi</a>
     <a href="#campi" data-v="campi">Campi</a>
@@ -460,13 +461,14 @@ function hello(){const n=settings.nome||me?.nome;$('#hello').textContent=n?`Ciao
 $('#day').value=today();
 $('#day').addEventListener('change',()=>ready&&loadDay());
 
-function showLogin(){ready=false;$('#whoBar').hidden=true;clearInterval(poll);show();$('#status').hidden=true;$('#login').hidden=false}
+function showLogin(){ready=false;$('#whoBar').hidden=true;$('#nav').hidden=true;$('#hello').hidden=true;clearInterval(poll);show();$('#status').hidden=true;$('#login').hidden=false}
 $('#login').addEventListener('submit',async e=>{
  e.preventDefault();$('#loginErr').textContent='';$('#loginBtn').disabled=true;
  try{me=await api(reg?'registrati':'accedi','POST',{email:$('#lEmail').value,password:$('#lPw').value,nome:$('#lNome').value});$('#lPw').value='';start()}
  catch(err){$('#loginErr').textContent=err.message}finally{$('#loginBtn').disabled=false}});
 
 async function start(){
+ $('#nav').hidden=false;$('#hello').hidden=false;
  $('#whoName').textContent='Connesso come '+(me.nome||me.email||'');$('#whoBar').hidden=false;
  $('#login').hidden=true;$('#status').hidden=true;ready=true;show();
  $('#pubName').value=me.nome||'';
