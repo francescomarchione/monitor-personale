@@ -66,10 +66,16 @@ create or replace function public.nuovo_profilo() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   insert into public.profili (id, nome)
-  values (new.id, coalesce(nullif(trim(new.raw_user_meta_data ->> 'nome'), ''), split_part(new.email, '@', 1)))
+  values (new.id, coalesce(nullif(trim(new.raw_user_meta_data ->> 'nome'), ''), nullif(trim(new.raw_user_meta_data ->> 'full_name'), ''), split_part(new.email, '@', 1)))
   on conflict (id) do nothing;
   return new;
 end $$;
+
+-- Profili per chi si era registrato prima di eseguire questo file
+insert into public.profili (id, nome)
+select u.id, coalesce(nullif(trim(u.raw_user_meta_data ->> 'nome'), ''), nullif(trim(u.raw_user_meta_data ->> 'full_name'), ''), split_part(u.email, '@', 1))
+from auth.users u
+on conflict (id) do nothing;
 
 drop trigger if exists al_nuovo_utente on auth.users;
 create trigger al_nuovo_utente after insert on auth.users
@@ -111,6 +117,8 @@ alter table public.richieste enable row level security;
 -- Profili: tutti gli utenti registrati li vedono (serve per la ricerca), ognuno cambia solo il suo nome.
 drop policy if exists "profili leggibili" on public.profili;
 create policy "profili leggibili" on public.profili for select to authenticated using (true);
+drop policy if exists "crea profilo mio" on public.profili;
+create policy "crea profilo mio" on public.profili for insert to authenticated with check (id = auth.uid());
 drop policy if exists "profilo mio" on public.profili;
 create policy "profilo mio" on public.profili for update to authenticated
   using (id = auth.uid()) with check (id = auth.uid());

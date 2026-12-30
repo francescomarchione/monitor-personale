@@ -214,9 +214,19 @@ const ordinaObiettivi=l=>l.sort((a,b)=>(a.scadenza||'9').localeCompare(b.scadenz
 async function nomiDi(ids){ids=[...new Set(ids)];if(!ids.length)return{};
  return Object.fromEntries(ok(await SB.from('profili').select('id,nome').in('id',ids)).map(p=>[p.id,p.nome]))}
 async function io(){
- const {data:{session}}=await SB.auth.getSession();if(!session)throw new Error('Accesso richiesto');
- ME=session.user.id;const p=ok(await SB.from('profili').select('nome').eq('id',ME).maybeSingle());
- return {id:ME,email:session.user.email,nome:p?.nome||session.user.user_metadata?.nome||''}}
+ const {data:{session},error}=await SB.auth.getSession();if(error)throw new Error(error.message);if(!session)throw new Error('Accesso richiesto');
+ ME=session.user.id;const meta=session.user.user_metadata||{};
+ const r=await SB.from('profili').select('nome').eq('id',ME).maybeSingle();
+ if(r.error)throw new Error(/relation|does not exist|schema cache/i.test(r.error.message)?'Il database non è pronto: esegui supabase/schema.sql nel SQL Editor di Supabase.':r.error.message);
+ let nome=r.data?.nome;
+ // Chi si è registrato prima dello schema, o con Google, potrebbe non avere ancora il profilo.
+ if(!r.data){nome=(meta.nome||meta.full_name||meta.name||(session.user.email||'').split('@')[0]||'').trim();
+  const c=await SB.from('profili').insert({id:ME,nome});if(c.error&&c.error.code!=='23505')throw new Error(c.error.message)}
+ return {id:ME,email:session.user.email,nome:nome||''}}
+// Errore restituito da Supabase/Google nell'indirizzo di ritorno (?error=... o #error=...)
+function erroreDalLink(){const p=new URLSearchParams(location.search+'&'+location.hash.replace(/^#/,''));
+ const e=p.get('error_description')||p.get('error');if(!e)return '';
+ history.replaceState(null,'',location.pathname);return 'Accesso non riuscito: '+e.replace(/\+/g,' ')}
 async function api(path,method='GET',data={}){
  if(!SB)throw new Error('Manca la configurazione Supabase: compila supabase-config.js');
  const [p,qs]=path.split('?'),q=new URLSearchParams(qs||''),[r,id,extra]=p.split('/');
@@ -442,7 +452,9 @@ async function start(){
  await Promise.all([loadFields(),loadGoals(),loadSocial()]);loadDay();
  clearInterval(poll);poll=setInterval(()=>{if(document.visibilityState==='visible')loadSocial()},30000);}
 
-(async()=>{try{me=await api('io');start()}catch{showLogin()}})();
+(async()=>{const le=erroreDalLink();
+ try{me=await api('io');start()}
+ catch(err){showLogin();const m=le||(err.message!=='Accesso richiesto'?err.message:'');if(m)$('#loginErr').textContent=m}})();
 }
 </script>
 </body>
