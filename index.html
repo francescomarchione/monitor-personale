@@ -313,19 +313,31 @@ addEventListener('hashchange',show);show();
 async function loadFields(){try{fields=await api('campi')}catch{toast('Errore nel leggere i campi')}renderFields()}
 async function loadGoals(){try{goals=await api('obiettivi')}catch{toast('Errore nel leggere gli obiettivi')}renderGoals()}
 
-const EMOJI=[['sonno|dorm|letto|riposo','😴'],['corsa|corr|jogging|passi|camminat','🏃'],['allen|palestra|sport|gym|workout|fitness|pesi|nuoto|bici','💪'],['yoga|meditaz|mindful|respir|relax','🧘'],
- ['programm|codice|codic|sviluppo|software|app\\b','💻'],['studi|lettur|leggere|libro|libri|corso|esame|imparar','📚'],['spes|sold|risparm|euro|entrat|guadagn|stipendi|budget|€|reddito','💰'],
- ['acqua|idrat|bere|bevut','💧'],['dieta|mangi|cibo|alimenta|calori|pasto|pasti|frutta|verdur','🥗'],['peso|kg|bilancia','⚖️'],['umore|mood|felic|ansia|stress','😊'],
- ['lavoro|remoto|client|progett|carriera|business','💼'],['famigli|amic|social|coppia|partner|figli','👥'],['fum|sigaret','🚭'],['alcol|vino|birra','🍷'],['caffe','☕'],
- ['music|chitarr|piano|canto','🎵'],['scrittur|scriver|diario|blog','✍️'],['casa|pulizi|faccende|ordine|bucato','🏠'],['salute|medic|vitamin|dottor|visita','🩺'],['viagg|vacanz','✈️'],['telefon|schermo|social media|tv|netflix','📱']]
+const EMOJI=[['sonno|dorm|letto|riposo','😴'],['denti|dente|spazzol|igiene','🪥'],['medicin|farmac|pillol|terapi','💊'],['sgarr|dolc|zuccher|merend','🍩'],
+ ['gioc|scommess|azzard|slot|casino','🎲'],['github|git\b|pubblic','🐙'],['\bnote\b|nota|appunt','🗒️'],['corsa|corr|jogging|passi|camminat','🏃'],
+ ['allen|palestra|sport|gym|workout|fitness|pesi|nuoto|bici','💪'],['yoga|meditaz|mindful|respir|relax','🧘'],
+ ['programm|codice|codic|sviluppo|software|app\b','💻'],['studi|lettur|leggere|libro|libri|corso|esame|imparar','📚'],['entrat|guadagn|stipendi|reddito|incass','💶'],
+ ['spes|sold|risparm|euro|budget|€|acquist','💸'],['acqua|idrat|bere|bevut','💧'],['dieta|mangi|cibo|alimenta|calori|pasto|pasti|frutta|verdur','🥗'],['peso|kg|bilancia','⚖️'],
+ ['umore|mood|felic|ansia|stress','😊'],['lavoro|remoto|client|progett|carriera|business|candidatur','💼'],['famigli|amic|social|coppia|partner|figli|ragazza','👥'],
+ ['fum|sigaret','🚭'],['alcol|vino|birra','🍷'],['caffe','☕'],['music|chitarr|piano|canto','🎵'],['scrittur|scriver|diario|blog','✍️'],
+ ['casa|pulizi|faccende|ordine|bucato','🏠'],['salute|medic|vitamin|dottor|visita','🩺'],['viagg|vacanz|tenerife','✈️'],['telefon|schermo|social media|tv|netflix','📱'],
+ ['mattin|sveglia|colazion','☀️'],['sera|notte|cena','🌙']]
  .map(([k,e])=>[new RegExp(k),e]);
+const RISERVA=['⭐','🔥','🎯','🍀','⚡','🧩','📌','🎈','🌈','🧠','🪴','🔔','📈','🏅','🧭','🎁','💡','🚀','🌻','🎨','🔑','🧲','🪁','🦋','🍎','🌊','🏔️','🎧','🛠️','📷'];
+// Emoji in base al nome, mai ripetuta tra i campi dello stesso utente (nell'ordine dei campi).
+let EMO_MAP={};
+function assegnaEmoji(list){EMO_MAP={};const usate=new Set();
+ for(const f of list){const t=String(f.nome||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  const cand=[...EMOJI.filter(([re])=>re.test(t)).map(([,e])=>e),{sn:'✅',num:'🔢',txt:'📝'}[f.tipo],...RISERVA].filter(Boolean);
+  const e=cand.find(x=>!usate.has(x))||'•';usate.add(e);EMO_MAP[f.id]=e}}
 function emojiFor(txt,tipo){const t=String(txt||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
  for(const [re,e] of EMOJI)if(re.test(t))return e;
  return {sn:'✅',num:'🔢',txt:'📝'}[tipo]||'🎯'}
 const card=({t,e,tag,sub,body,acts})=>`<div class="tcard"><div class="top"><b>${e?`<span aria-hidden="true">${e}</span> `:''}${esc(t)}</b>${tag?`<span class="tag">${esc(tag)}</span>`:''}</div>
  ${sub?`<small class="note">${esc(sub)}</small>`:''}<div class="tbody">${body||''}</div><div class="yn tacts">${acts||''}</div></div>`;
-const fieldHead=f=>({t:f.nome,e:emojiFor(f.nome,f.tipo),tag:KIND[f.tipo]||'',sub:f.regola});
+const fieldHead=f=>({t:f.nome,e:EMO_MAP[f.id]||emojiFor(f.nome,f.tipo),tag:KIND[f.tipo]||'',sub:f.regola});
 function renderFields(){
+ assegnaEmoji(fields);
  $('#fieldList').innerHTML=fields.length?'<div class="cards">'+fields.map((f,i)=>card({...fieldHead(f),
   body:`<span class="note">Voce ${i+1} del tuo /ciao</span>`,
   acts:`<button class="ghost" data-up="${esc(f.id)}" ${i?'':'disabled'} aria-label="Sposta su">↑</button><button data-ef="${esc(f.id)}">Modifica</button><button class="ghost" data-df="${esc(f.id)}">Elimina</button>`})).join('')+'</div>'
