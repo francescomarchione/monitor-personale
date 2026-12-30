@@ -14,7 +14,7 @@
    COLOUR and TYPE: tre colori ad alto contrasto: blu notte #0a1f44, bianco #ffffff, rosso #e3122d; Manrope 800/400.
    LAYOUT: banda blu con titolo e schede, sotto una colonna calma da 760px. */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#061224);--ink:light-dark(#0a1f44,#ffffff);--mut:light-dark(#3b4f73,#c4d0e6);
---sea:#0a1f44;--sand:light-dark(#e7edf7,#16305c);--cor:light-dark(#e3122d,#ff3b52);--line:light-dark(#c7d2e6,#23406f);--card:light-dark(#f4f7fc,#0d2147);--ok:light-dark(#0a1f44,#ffffff)}
+--sea:#0a1f44;--sand:light-dark(#e7edf7,#16305c);--cor:light-dark(#e3122d,#ff3b52);--line:light-dark(#c7d2e6,#23406f);--card:light-dark(#f4f7fc,#0d2147);--ok:light-dark(#0f8a3c,#1fae57)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
@@ -36,11 +36,11 @@ main.band{padding-top:28px}
 .yn{display:flex;gap:6px}
 button{font:inherit;font-weight:600;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
 button.pri{background:var(--cor);border-color:var(--cor);color:#fff}
-button.sel{background:var(--ok);border-color:var(--ok);color:var(--bg)}
+button.sel{background:var(--ok);border-color:var(--ok);color:#fff}
 button.seln{background:var(--cor);border-color:var(--cor);color:#fff}
 button.ck{min-width:84px;border-width:2px;background:none}
 button.ck.y{color:var(--ok);border-color:var(--ok)}button.ck.n{color:var(--cor);border-color:var(--cor)}
-button.ck.y.sel{background:var(--ok);color:var(--bg)}button.ck.n.seln{background:var(--cor);color:#fff}
+button.ck.y.sel{background:var(--ok);color:#fff}button.ck.n.seln{background:var(--cor);color:#fff}
 .ctl{display:flex;flex-direction:column;gap:8px;align-items:flex-end}
 button.ghost{background:none;border-color:transparent;color:var(--mut)}
 input,select,textarea{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
