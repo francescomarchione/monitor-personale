@@ -1,4 +1,7 @@
-"""Monitor personale: server Flask con database SQLite.
+"""Monitor personale: server Flask con database Postgres (in produzione) o SQLite (in locale).
+
+Se c'è la variabile DATABASE_URL (per esempio Neon su Vercel) usa Postgres,
+altrimenti un file SQLite accanto ad app.py.
 
 Serve index.html e un'API JSON sotto /api. Ogni utente vede solo i propri dati,
 più quelli degli amici che hanno accettato una richiesta (o di cui ha accettato la richiesta).
@@ -18,10 +21,17 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.environ.get("MONITOR_DB", os.path.join(BASE, "monitor.db"))
+DATABASE_URL = os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL")
+PG = bool(DATABASE_URL)
+if PG:
+    import psycopg
+    from psycopg.rows import dict_row
+    IntegrityError = psycopg.IntegrityError
+else:
+    IntegrityError = sqlite3.IntegrityError
 
 app = Flask(__name__, static_folder=None)
 app.config.update(
-    SECRET_KEY=os.environ.get("SECRET_KEY") or secrets.token_hex(32),
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "1") == "1",
@@ -77,11 +87,35 @@ def now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+class Conn:
+    """Stessa interfaccia per SQLite e Postgres: execute con segnaposto ?, commit, close."""
+
+    def __init__(self):
+        if PG:
+            self.c = psycopg.connect(DATABASE_URL, row_factory=dict_row)
+        else:
+            self.c = sqlite3.connect(DB_PATH)
+            self.c.row_factory = sqlite3.Row
+            self.c.execute("PRAGMA foreign_keys = ON")
+
+    def execute(self, sql, params=()):
+        if PG:
+            return self.c.execute(sql.replace("?", "%s"), params)
+        return self.c.execute(sql, params)
+
+    def commit(self):
+        self.c.commit()
+
+    def rollback(self):
+        self.c.rollback()
+
+    def close(self):
+        self.c.close()
+
+
 def db():
     if "db" not in g:
-        g.db = sqlite3.connect(DB_PATH)
-        g.db.row_factory = sqlite3.Row
-        g.db.execute("PRAGMA foreign_keys = ON")
+        g.db = Conn()
     return g.db
 
 
@@ -93,6 +127,14 @@ def close_db(_):
 
 
 def init_db():
+    if PG:
+        with psycopg.connect(DATABASE_URL) as conn:
+            for stmt in SCHEMA.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "SERIAL PRIMARY KEY").split(";"):
+                if stmt.strip():
+                    conn.execute(stmt)
+            # Migrazione: l'obiettivo può essere legato a un campo del check-in
+            conn.execute("ALTER TABLE obiettivi ADD COLUMN IF NOT EXISTS campo_id TEXT")
+        return
     conn = sqlite3.connect(DB_PATH)
     conn.execute("PRAGMA journal_mode = WAL")
     conn.executescript(SCHEMA)
@@ -102,6 +144,19 @@ def init_db():
         conn.execute("ALTER TABLE obiettivi ADD COLUMN campo_id TEXT")
         conn.commit()
     conn.close()
+
+
+def chiave_segreta():
+    """SECRET_KEY dalla variabile d'ambiente; su Postgres, se manca, la crea una volta e la tiene nel database."""
+    if os.environ.get("SECRET_KEY"):
+        return os.environ["SECRET_KEY"]
+    if not PG:
+        return secrets.token_hex(32)
+    with psycopg.connect(DATABASE_URL) as conn:
+        conn.execute("CREATE TABLE IF NOT EXISTS configurazione (chiave TEXT PRIMARY KEY, valore TEXT NOT NULL)")
+        conn.execute("INSERT INTO configurazione (chiave, valore) VALUES ('secret_key', %s) ON CONFLICT DO NOTHING",
+                     (secrets.token_hex(32),))
+        return conn.execute("SELECT valore FROM configurazione WHERE chiave='secret_key'").fetchone()[0]
 
 
 def err(msg, code=400):
@@ -141,7 +196,7 @@ def csrf_guard():
 
 @app.get("/")
 def index():
-    return send_from_directory(BASE, "index.html")
+    return send_from_directory(os.path.join(BASE, "public"), "index.html")
 
 
 # ---------- Account ----------
@@ -161,16 +216,17 @@ def registrati():
     if len(pw) < 8:
         return err("La password deve avere almeno 8 caratteri")
     try:
-        cur = db().execute(
-            "INSERT INTO utenti (email, nome, nome_lower, password_hash, creato) VALUES (?,?,?,?,?)",
-            (email, nome, nome.lower(), generate_password_hash(pw), now()))
+        nuovo = db().execute(
+            "INSERT INTO utenti (email, nome, nome_lower, password_hash, creato) VALUES (?,?,?,?,?) RETURNING id",
+            (email, nome, nome.lower(), generate_password_hash(pw), now())).fetchone()["id"]
         db().commit()
-    except sqlite3.IntegrityError:
+    except IntegrityError:
+        db().rollback()
         return err("Esiste già un account con questa email", 409)
     session.clear()
     session.permanent = True
-    session["uid"] = cur.lastrowid
-    return jsonify(utente_json(db().execute("SELECT * FROM utenti WHERE id=?", (cur.lastrowid,)).fetchone()))
+    session["uid"] = nuovo
+    return jsonify(utente_json(db().execute("SELECT * FROM utenti WHERE id=?", (nuovo,)).fetchone()))
 
 
 @app.post("/api/accedi")
@@ -216,7 +272,7 @@ def leggi_impostazioni(uid):
 
 
 def leggi_campi(uid):
-    rows = db().execute("SELECT id, nome, tipo, regola, ordine FROM campi WHERE utente_id=? ORDER BY ordine, rowid", (uid,))
+    rows = db().execute("SELECT id, nome, tipo, regola, ordine FROM campi WHERE utente_id=? ORDER BY ordine, id", (uid,))
     return [dict(r) for r in rows]
 
 
@@ -394,7 +450,7 @@ def invia_richiesta():
     if inversa:
         db().execute("UPDATE richieste SET stato='accettata', accettata=COALESCE(accettata, ?) WHERE da=? AND a=?", (now(), a, g.uid))
     else:
-        db().execute("INSERT OR IGNORE INTO richieste (da, a, stato, creata) VALUES (?,?,'in attesa',?)", (g.uid, a, now()))
+        db().execute("INSERT INTO richieste (da, a, stato, creata) VALUES (?,?,'in attesa',?) ON CONFLICT DO NOTHING", (g.uid, a, now()))
     db().commit()
     return jsonify(ok=True)
 
@@ -431,6 +487,7 @@ def amico(uid):
 
 
 init_db()
+app.config["SECRET_KEY"] = chiave_segreta()
 
 if __name__ == "__main__":
     app.config["SESSION_COOKIE_SECURE"] = False

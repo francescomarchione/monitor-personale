@@ -11,9 +11,9 @@ App web per fissare obiettivi e fare il check-in serale delle abitudini (sonno, 
 
 ## Tecnologie
 
-- Frontend: HTML, CSS e JavaScript senza framework, in `index.html`
+- Frontend: HTML, CSS e JavaScript senza framework, in `public/index.html`
 - Backend: Python con Flask (`app.py`)
-- Database: SQLite (`monitor.db`, creato da solo al primo avvio)
+- Database: **Postgres** in produzione (Neon), **SQLite** in locale se non c'è `DATABASE_URL`
 - Login con email e password (password salvate come hash, sessione in cookie firmato)
 
 ## Avvio in locale
@@ -25,35 +25,18 @@ pip install -r requirements.txt
 python app.py
 ```
 
-Poi apri http://127.0.0.1:5000
+Poi apri http://127.0.0.1:5000. Senza `DATABASE_URL` i dati vanno in `monitor.db` (SQLite).
+Per provare con Postgres: `DATABASE_URL=postgresql://utente:password@host/db python app.py`.
 
-## Pubblicazione su PythonAnywhere (gratis)
+## Pubblicazione su Vercel con Neon (gratis)
 
-1. Crea un account su [pythonanywhere.com](https://www.pythonanywhere.com) (piano Beginner).
-2. Apri una **Bash console** e scrivi:
-   ```bash
-   git clone https://github.com/francescomarchione/monitor-personale.git
-   cd monitor-personale
-   mkvirtualenv monitor --python=python3.10
-   pip install -r requirements.txt
-   python -c "import secrets; print(secrets.token_hex(32))"
-   ```
-   Copia la stringa lunga che stampa l'ultimo comando: è la tua `SECRET_KEY`.
-3. Vai su **Web > Add a new web app > Manual configuration > Python 3.10**.
-4. In **Virtualenv** scrivi `monitor`.
-5. Apri il **WSGI configuration file** e sostituisci tutto con:
-   ```python
-   import os, sys
-   os.environ["SECRET_KEY"] = "INCOLLA_QUI_LA_STRINGA_LUNGA"
-   path = os.path.expanduser("~/monitor-personale")
-   if path not in sys.path:
-       sys.path.insert(0, path)
-   from app import app as application
-   ```
-6. Attiva **Force HTTPS** e premi **Reload**. L'app è su `https://TUONOME.pythonanywhere.com`.
+1. Entra su [vercel.com](https://vercel.com/signup) con il tuo account GitHub.
+2. **Add New > Project**, importa `monitor-personale` e premi **Deploy**.
+3. Nel progetto apri **Storage > Create Database > Neon**, piano Free, e collegalo al progetto.
+   Vercel aggiunge da solo la variabile `DATABASE_URL`.
+4. Rifai il deploy (Deployments > ... > Redeploy). Le tabelle si creano da sole al primo avvio.
 
-Per aggiornare: nella console `cd ~/monitor-personale && git pull`, poi **Reload** nella scheda Web.
-Il database `monitor.db` resta nella cartella e non viene toccato da `git pull`.
+La `SECRET_KEY` delle sessioni, se non la imposti tu come variabile d'ambiente, viene creata una volta e salvata nel database.
 
 ## API
 
