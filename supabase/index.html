@@ -62,6 +62,9 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:14px;paddi
 .badge{background:var(--cor);color:#fff;border-radius:20px;padding:0 8px;font-size:13px;margin-left:4px}
 .fgrid{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .fgrid .pct{font-weight:800;white-space:nowrap}
+.who{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-8px 0 16px;font-size:14px}
+.who[hidden]{display:none}
+.who button{min-height:36px;padding:0 14px;background:#fff;color:var(--sea);border-color:#fff}
 .santa{position:absolute;top:-8px;right:0;width:clamp(150px,34vw,300px);height:auto;pointer-events:none}
 .fly{animation:fly 4s ease-in-out infinite}@keyframes fly{50%{transform:translateY(-5px)}}
 header h1,header .sub{padding-right:clamp(150px,34vw,300px)}
@@ -91,6 +94,7 @@ header h1,header .sub{padding-right:clamp(150px,34vw,300px)}
 </svg>
   <h1>Monitor personale</h1>
   <p class="sub" id="hello">I tuoi obiettivi e il tuo check-in serale, con il tuo account.</p>
+  <div class="who" id="whoBar" hidden><span id="whoName"></span><button type="button" id="logoutTop">Esci</button></div>
   <nav id="nav">
     <a href="#oggi" data-v="oggi">Oggi</a>
     <a href="#obiettivi" data-v="obiettivi">Obiettivi</a>
@@ -394,12 +398,12 @@ document.addEventListener('click',async e=>{
  if(b.id==='googleBtn'){$('#loginErr').textContent='';
   if(!SB){$('#loginErr').textContent='Manca la configurazione Supabase: compila supabase-config.js';return}
   if(location.protocol==='file:'){$('#loginErr').textContent='Il login con Google funziona solo dal sito (o da un server locale), non aprendo il file dal computer.';return}
-  const r=await SB.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});
+  const r=await SB.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account'}}});
   if(r.error)$('#loginErr').textContent=r.error.message;return}
  if(!ready)return;
  const n=String(b.dataset.req||b.dataset.acc||b.dataset.rm||b.dataset.see||'');
  try{
- if(b.id==='logoutBtn'){await api('esci','POST');location.reload();return}
+ if(b.id==='logoutBtn'||b.id==='logoutTop'){await api('esci','POST');location.reload();return}
  if(b.id==='exportBtn'){const out=await api('esporta');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:'application/json'}));a.download='monitor-'+today()+'.json';a.click();toast('Esportato');return}
  if(b.dataset.sn){document.querySelectorAll('[data-in]').forEach(i=>dayVals[i.dataset.in]=i.value);const id=b.dataset.sn;dayVals[id]=dayVals[id]===b.dataset.val?'':b.dataset.val;renderDay();return}
@@ -438,13 +442,14 @@ function hello(){const n=settings.nome||me?.nome;$('#hello').textContent=n?`Ciao
 $('#day').value=today();
 $('#day').addEventListener('change',()=>ready&&loadDay());
 
-function showLogin(){ready=false;clearInterval(poll);show();$('#status').hidden=true;$('#login').hidden=false}
+function showLogin(){ready=false;$('#whoBar').hidden=true;clearInterval(poll);show();$('#status').hidden=true;$('#login').hidden=false}
 $('#login').addEventListener('submit',async e=>{
  e.preventDefault();$('#loginErr').textContent='';$('#loginBtn').disabled=true;
  try{me=await api(reg?'registrati':'accedi','POST',{email:$('#lEmail').value,password:$('#lPw').value,nome:$('#lNome').value});$('#lPw').value='';start()}
  catch(err){$('#loginErr').textContent=err.message}finally{$('#loginBtn').disabled=false}});
 
 async function start(){
+ $('#whoName').textContent='Connesso come '+(me.nome||me.email||'');$('#whoBar').hidden=false;
  $('#login').hidden=true;$('#status').hidden=true;ready=true;show();
  $('#pubName').value=me.nome||'';
  try{settings=await api('impostazioni')}catch{settings={}}
