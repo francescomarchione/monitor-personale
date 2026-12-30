@@ -107,6 +107,12 @@ grant execute on function public.sono_amici(uuid) to authenticated;
 
 -- ---------- Regole di accesso ----------
 
+-- Permessi sulle tabelle per gli utenti collegati (le righe visibili le decidono poi le regole RLS)
+grant usage on schema public to authenticated;
+grant select, insert, update on public.profili to authenticated;
+grant select, insert, update, delete on public.impostazioni, public.campi, public.obiettivi, public.giorni to authenticated;
+grant select, insert, delete on public.richieste to authenticated;
+
 alter table public.profili enable row level security;
 alter table public.impostazioni enable row level security;
 alter table public.campi enable row level security;
