@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20270102155600">
+<meta name="build" content="20270102160047">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Monitor personale</title>
 <meta name="description" content="App personale per fissare obiettivi e fare il check-in serale delle abitudini.">
@@ -95,6 +95,7 @@ header h1,header .sub{padding-right:clamp(150px,34vw,300px)}
 .gday{border-top:1px solid var(--line);padding:12px 0}.gday>b{display:block;margin-bottom:6px}.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}.lab{font-size:13px;font-weight:800;margin-right:2px}
 .chip{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);font-size:13px;font-weight:600;background:var(--bg)}.chip.y{background:var(--ok);border-color:var(--ok);color:var(--okt)}.chip.n{background:var(--cor);border-color:var(--cor);color:#fff}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.pg{color:var(--ok);font-weight:800}.pr{color:var(--cor);font-weight:800}
+#homeSum{grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px}#homeSum div{padding:8px 6px}#homeSum b{font-size:20px}#homeSum small{font-size:12px;line-height:1.25;display:block}
 </style>
 </head>
 <body>
@@ -543,7 +544,7 @@ function renderHomeSum(d){const el=$('#homeSum');if(!el)return;const o=today();
  const chk=fields.map(f=>f.tipo==='sn'?f.id:f.id+':ok');const src=d===o?dayVals:(days[o]?.valori||{});
  const manca=chk.filter(k=>src[k]!=='sì'&&src[k]!=='no').length;
  const p=sett.map(k=>pctGiorno(days[k])).filter(x=>x!==null);const media=p.length?Math.round(p.reduce((x,y)=>x+y,0)/p.length):null;
- el.innerHTML=`<div><b>${fatti}/7</b><small>giorni compilati negli ultimi 7</small></div>${media!==null?`<div><b class="pg">${media}%</b><small>media dei sì</small></div><div><b class="pr">${100-media}%</b><small>media dei no</small></div>`:''}<div><b>${fields.length?(manca?manca:'✓'):'—'}</b><small>${!fields.length?'nessun campo':manca?(manca===1?'voce da compilare oggi':'voci da compilare oggi'):'oggi è tutto compilato'}</small></div>`}
+ el.innerHTML=`${media!==null?`<div><b class="pg">${media}%</b><small>sì ultimi 7 giorni</small></div><div><b class="pr">${100-media}%</b><small>no ultimi 7 giorni</small></div>`:''}<div><b>${fields.length?(manca?manca:'✓'):'—'}</b><small>${!fields.length?'nessun campo':manca?(manca===1?'voce da compilare oggi':'voci da compilare oggi'):'oggi è tutto compilato'}</small></div>`}
 let rPer='mese',rRif=today(),rDa='',rA='',rSeq=0;
 // Intervallo [da,a] del periodo che contiene la data di riferimento
 function intervallo(per,rif){const t=pd(rif);
