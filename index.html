@@ -91,6 +91,8 @@ header h1,header .sub{padding-right:clamp(150px,34vw,300px)}
 .cd.td{box-shadow:inset 0 0 0 2px var(--cor)}.cd.on{outline:3px solid var(--ink);outline-offset:2px}#rDet .tag{display:inline-block;margin-left:6px}
 .leg{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.leg .cd{display:inline-block;width:16px;height:16px;border-radius:5px;aspect-ratio:auto}
 #rDet{margin-top:14px}
+.gday{border-top:1px solid var(--line);padding:12px 0}.gday>b{display:block;margin-bottom:6px}.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}.lab{font-size:13px;font-weight:800;margin-right:2px}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);font-size:13px;font-weight:600;background:var(--bg)}.chip.y{background:var(--ok);border-color:var(--ok);color:var(--bg)}.chip.n{border:2px solid var(--cor);color:var(--cor)}
 </style>
 </head>
 <body>
@@ -509,12 +511,21 @@ let rVis='giorno',rSel='';
 const pctGiorno=g=>{const k=fields.filter(f=>f.tipo==='sn');if(!g||!k.length)return null;const r=k.map(f=>g.valori?.[f.id]).filter(x=>x==='sì'||x==='no');return r.length?Math.round(r.filter(x=>x==='sì').length/r.length*100):null};
 function calHtml(da,a,byDay){const out=[];let t=pd(da);t=new Date(t.getFullYear(),t.getMonth(),1);const oggi=today();
  while(ds(t)<=a){const y=t.getFullYear(),m=t.getMonth(),lead=(t.getDay()+6)%7,len=new Date(y,m+1,0).getDate();
-  let c=GSET.map(g=>`<span class="cw">${g[0].toUpperCase()}</span>`).join('')+'<span></span>'.repeat(lead);
-  for(let d=1;d<=len;d++){const k=ds(new Date(y,m,d));if(k<da||k>a){c+=`<span class="cd out">${d}</span>`;continue}
+  const celle=[...Array(lead)].map(()=>['<span></span>',false]);
+  for(let d=1;d<=len;d++){const k=ds(new Date(y,m,d));if(k<da||k>a){celle.push([`<span class="cd out">${d}</span>`,false]);continue}
    const g=byDay[k],p=pctGiorno(g);const cl=!g?'':p===null?'c1':p>=70?'c3':p>=40?'c2':'c0';
-   c+=`<button type="button" class="cd ${cl}${k===oggi?' td':''}${k===rSel?' on':''}" data-cd="${k}" aria-label="${esc(fmtD(k))}${p!==null?', '+p+'% sì':g?', compilato':', vuoto'}">${d}</button>`}
+   celle.push([`<button type="button" class="cd ${cl}${k===oggi?' td':''}${k===rSel?' on':''}" data-cd="${k}" aria-label="${esc(fmtD(k))}${p!==null?', '+p+'% sì':g?', compilato':', vuoto'}">${d}</button>`,true])}
+  let c=GSET.map(g=>`<span class="cw">${g[0].toUpperCase()}</span>`).join('');
+  for(let i=0;i<celle.length;i+=7){const r=celle.slice(i,i+7);if(r.some(x=>x[1]))c+=r.map(x=>x[0]).join('')}
   out.push(`<div class="cal"><b>${MESI[m].replace(/^./,x=>x.toUpperCase())} ${y}</b><div class="cg">${c}</div></div>`);t=new Date(y,m+1,1)}
- return `<div class="cals">${out.join('')}</div><p class="note leg"><span class="cd c3"></span> 70% sì o più <span class="cd c2"></span> 40-69% <span class="cd c0"></span> meno del 40% <span class="cd"></span> vuoto</p><div id="rDet"></div>`}
+ return `<div class="cals">${out.join('')}</div><p class="note leg"><span class="cd c3"></span> 70% sì o più <span class="cd c2"></span> 40-69% <span class="cd c0"></span> meno del 40% <span class="cd"></span> vuoto</p><div id="rDet"></div>${elencoGiorni(da,a,byDay)}`}
+function elencoGiorni(da,a,byDay){const ks=Object.keys(byDay).filter(k=>k>=da&&k<=a).sort().reverse();if(!ks.length)return '';
+ const chip=(f,c)=>`<span class="chip ${c}"><span aria-hidden="true">${EMO_MAP[f.id]||emojiFor(f.nome,f.tipo)}</span> ${esc(f.nome)}</span>`;
+ const righe=ks.map(k=>{const g=byDay[k];const si=[],no=[],vuoti=[];
+  fields.forEach(f=>{const x=g.valori?.[f.tipo==='sn'?f.id:f.id+':ok'];(x==='sì'?si:x==='no'?no:vuoti).push(f)});
+  return `<div class="gday"><b>${esc(etichetta('giorno',k,k))}</b>${si.length?`<div class="chips"><span class="lab up">✓ Sì</span>${si.map(f=>chip(f,'y')).join('')}</div>`:''}${no.length?`<div class="chips"><span class="lab down">✗ No</span>${no.map(f=>chip(f,'n')).join('')}</div>`:''}${vuoti.length?`<div class="chips"><span class="lab note">— Senza risposta</span>${vuoti.map(f=>chip(f,'')).join('')}</div>`:''}${g.note?`<small class="note">📝 ${esc(g.note)}</small>`:''}</div>`}).join('');
+ const h=`<h2 style="margin-top:20px">Giorno per giorno</h2>`;
+ return ks.length>31?h+`<details><summary>${ks.length} giorni compilati: tocca per vederli</summary>${righe}</details>`:h+righe}
 function dettaglio(k,byDay){const g=byDay[k];const el=$('#rDet');if(!el)return;
  if(!g){el.innerHTML=`<div class="tcard"><b>${esc(etichetta('giorno',k,k))}</b><p class="note">Nessun dato salvato.</p><div class="acts"><button class="pri" data-edit="${k}">Compila questo giorno</button></div></div>`;return}
  const righe=fields.map(f=>{const kk=f.tipo==='sn'?f.id:f.id+':ok';const sn=g.valori?.[kk],v=f.tipo!=='sn'?g.valori?.[f.id]:'';
