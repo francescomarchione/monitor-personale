@@ -2,6 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
+<meta name="build" content="20270102155412">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Monitor personale</title>
 <meta name="description" content="App personale per fissare obiettivi e fare il check-in serale delle abitudini.">
@@ -380,6 +381,7 @@ async function copy(t){try{await navigator.clipboard.writeText(t);toast('Copiato
 
 async function loadDay(){const d=$('#day').value||today();
  try{const x=await api('giorni/'+d);dayVals={...(x.valori||{})};$('#dayNote').value=x.note||''}catch{dayVals={}}
+ try{const b=JSON.parse(sessionStorage.bozza||'null');if(b&&b.d===d){dayVals={...dayVals,...b.v};$('#dayNote').value=b.n;toast('App aggiornata: ho tenuto quello che stavi compilando')}}catch{}sessionStorage.removeItem('bozza');
  try{(await api(`giorni?da=${addDays(d,-6)}&a=${d}`)).forEach(x=>{days[x.data]=x})}catch{}
  renderDay();}
 
@@ -615,6 +617,17 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
  if(b.id==='rPrev'||b.id==='rNext'){rRif=sposta(rPer,rRif,b.id==='rPrev'?-1:1);renderRiepilogo();return}
  if(b.id==='rOggi'){rRif=today();renderRiepilogo();return}});
 ['#rDa','#rA'].forEach(s=>$(s).addEventListener('change',()=>{rDa=$('#rDa').value;rA=$('#rA').value;renderRiepilogo()}));
+
+// Aggiornamento automatico: se è uscita una versione nuova, ricarica tenendo la bozza del giorno
+const BUILD=document.querySelector('meta[name=build]').content;
+async function controllaVersione(){if(document.hidden)return;
+ try{const t=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text();
+  const m=t.match(/<meta name="build" content="([^"]+)"/);if(!m||m[1]===BUILD)return;
+  if(ready){document.querySelectorAll('[data-in]').forEach(i=>dayVals[i.dataset.in]=i.value);
+   sessionStorage.bozza=JSON.stringify({d:$('#day').value||today(),v:dayVals,n:$('#dayNote').value})}
+  location.reload()}catch{}}
+document.addEventListener('visibilitychange',controllaVersione);addEventListener('pageshow',e=>{if(e.persisted)controllaVersione()});
+setInterval(controllaVersione,3*60000);setTimeout(controllaVersione,5000);
 }
 </script>
 </body>
