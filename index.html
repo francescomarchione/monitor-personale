@@ -77,6 +77,13 @@ header h1,header .sub{padding-right:clamp(150px,34vw,300px)}
 @media(max-width:600px){.santa{position:static;display:block;margin:0 0 8px auto;width:200px}header h1,header .sub{padding-right:0}}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}.fly{animation:none}}
 @media(max-width:600px){nav a{padding:10px 12px;font-size:15px}.row{grid-template-columns:1fr}}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.seg button{flex:1 1 auto;min-width:64px}.seg button[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:var(--bg)}
+.rnav[hidden]{display:none}.rnav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 14px}.rnav b{flex:1;text-align:center;font-size:17px}.rnav label{display:flex;align-items:center;gap:6px;margin:0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}.kpis div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center}.kpis b{display:block;font-size:24px}.kpis small{color:var(--mut)}
+.big{font-size:24px;font-weight:800;margin:6px 0 2px}.up{color:var(--ink);font-weight:700}.down{color:var(--cor);font-weight:700}
+.vlist{margin:8px 0 0;padding-left:18px;max-height:260px;overflow:auto}.vlist li{margin:4px 0;overflow-wrap:anywhere}details summary{cursor:pointer;font-weight:700;margin-top:8px}
+.mbars{display:flex;gap:4px;align-items:flex-end;height:70px;margin-top:10px}.mbars span{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;align-items:center}.mbars i{display:block;width:100%;background:var(--ok);border-radius:3px 3px 0 0;min-height:2px}.mbars b{font-size:10px;color:var(--mut);font-weight:600}
+#v-riepilogo .dots{flex-wrap:wrap}#v-riepilogo .bar span{background:var(--ok)}
 </style>
 </head>
 <body>
@@ -103,6 +110,7 @@ header h1,header .sub{padding-right:clamp(150px,34vw,300px)}
   <div class="who" id="whoBar" hidden><span id="whoName"></span><button type="button" id="logoutTop">Esci</button></div>
   <nav id="nav" hidden>
     <a href="#oggi" data-v="oggi">Oggi</a>
+    <a href="#riepilogo" data-v="riepilogo">Riepilogo</a>
     <a href="#obiettivi" data-v="obiettivi">Obiettivi</a>
     <a href="#campi" data-v="campi">Campi</a>
     <a href="#ciao" data-v="ciao">Il mio /ciao</a>
@@ -173,6 +181,15 @@ header h1,header .sub{padding-right:clamp(150px,34vw,300px)}
     <div class="acts"><button class="pri" id="copyCiao">Copia risposta</button><button id="copySkill">Copia come skill</button></div>
     <div class="acts" style="margin-top:28px"><button id="exportBtn">Esporta i miei dati (JSON)</button><button class="ghost" id="logoutBtn">Esci</button></div>
     <p class="note">"Copia come skill" ti dà il testo di una skill Claude pronta: incollala in una nuova skill per avere il tuo /ciao in chat.</p>
+  </section>
+  <section class="view" id="v-riepilogo">
+    <h2>Riepilogo</h2>
+    <div class="seg" id="rPer" role="group" aria-label="Periodo">
+      <button type="button" data-per="giorno">Giorno</button><button type="button" data-per="settimana">Settimana</button><button type="button" data-per="mese">Mese</button><button type="button" data-per="anno">Anno</button><button type="button" data-per="personalizzato">Date</button>
+    </div>
+    <div class="rnav" id="rNav"><button type="button" id="rPrev" aria-label="Periodo precedente">‹</button><b id="rLbl"></b><button type="button" id="rNext" aria-label="Periodo successivo">›</button><button type="button" id="rOggi">Oggi</button></div>
+    <div class="rnav" id="rCustom" hidden><label>Dal <input type="date" id="rDa"></label><label>al <input type="date" id="rA"></label></div>
+    <div id="rOut"></div>
   </section>
   <section class="view" id="v-amici">
     <div id="friendView" hidden></div>
@@ -305,9 +322,10 @@ async function api(path,method='GET',data={}){
 let ready=false,me=null,fields=[],goals=[],settings={},days={},editGoal=null,editField=null,dayVals={};
 let reqIn=[],reqOut=[],searchT=0,reg=false,poll=0;
 
-function show(){const v=(location.hash||'#oggi').slice(1);const ok=['oggi','obiettivi','campi','ciao','amici'].includes(v)?v:'oggi';
+function show(){const v=(location.hash||'#oggi').slice(1);const ok=['oggi','riepilogo','obiettivi','campi','ciao','amici'].includes(v)?v:'oggi';
  document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+ok&&ready));
- document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===ok));}
+ document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===ok));
+ if(ok==='riepilogo'&&ready&&typeof renderRiepilogo==='function')renderRiepilogo();}
 addEventListener('hashchange',show);show();
 
 async function loadFields(){try{fields=await api('campi')}catch{toast('Errore nel leggere i campi')}renderFields()}
@@ -492,6 +510,85 @@ async function start(){
 (async()=>{const le=erroreDalLink();
  try{me=await api('io');start()}
  catch(err){showLogin();const m=le||(err.message!=='Accesso richiesto'?err.message:'');if(m)$('#loginErr').textContent=m}})();
+
+// ---- Riepilogo ----
+const MESI=['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
+const GSET=['lun','mar','mer','gio','ven','sab','dom'];
+const pd=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const ds=t=>t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
+const nGiorni=(a,b)=>Math.round((pd(b)-pd(a))/864e5)+1;
+let rPer='settimana',rRif=today(),rDa='',rA='',rSeq=0;
+// Intervallo [da,a] del periodo che contiene la data di riferimento
+function intervallo(per,rif){const t=pd(rif);
+ if(per==='giorno')return [rif,rif];
+ if(per==='settimana'){const k=(t.getDay()+6)%7;const da=ds(new Date(t.getFullYear(),t.getMonth(),t.getDate()-k));return [da,addDays(da,6)]}
+ if(per==='mese')return [ds(new Date(t.getFullYear(),t.getMonth(),1)),ds(new Date(t.getFullYear(),t.getMonth()+1,0))];
+ if(per==='anno')return [t.getFullYear()+'-01-01',t.getFullYear()+'-12-31'];
+ return [rDa||rif,rA||rif]}
+function sposta(per,rif,dir){const t=pd(rif);
+ if(per==='giorno')return addDays(rif,dir);
+ if(per==='settimana')return addDays(rif,7*dir);
+ if(per==='mese')return ds(new Date(t.getFullYear(),t.getMonth()+dir,1));
+ if(per==='anno')return ds(new Date(t.getFullYear()+dir,0,1));
+ return rif}
+function etichetta(per,da,a){const x=pd(da),y=pd(a);
+ if(per==='giorno')return GSET[(x.getDay()+6)%7]+' '+x.getDate()+' '+MESI[x.getMonth()]+' '+x.getFullYear();
+ if(per==='mese')return MESI[x.getMonth()].replace(/^./,c=>c.toUpperCase())+' '+x.getFullYear();
+ if(per==='anno')return String(x.getFullYear());
+ return fmtD(da)+' – '+fmtD(a)}
+// Somma gli importi scritti nel testo, es. "12,50 caffè e 3 € pane" -> 15.5
+function importi(txt){let s=0;String(txt||'').replace(/(\d+(?:[.,]\d{1,2})?)/g,m=>{s+=parseFloat(m.replace(',','.'));return m});return s}
+const euro=n=>n.toLocaleString('it-IT',{style:'currency',currency:'EUR'});
+const num=n=>n.toLocaleString('it-IT',{maximumFractionDigits:1});
+function statCampo(f,righe){const k=f.tipo==='sn'?f.id:f.id+':ok';
+ const si=righe.filter(g=>g.valori?.[k]==='sì').length,no=righe.filter(g=>g.valori?.[k]==='no').length;
+ const vals=righe.map(g=>g.valori?.[f.id]).filter(v=>v!==undefined&&v!==null&&String(v).trim()!=='');
+ return {si,no,tot:si+no,pct:si+no?Math.round(si/(si+no)*100):null,vals}}
+async function renderRiepilogo(){
+ const box=$('#rOut');const seq=++rSeq;
+ document.querySelectorAll('#rPer button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.per===rPer));
+ $('#rCustom').hidden=rPer!=='personalizzato';$('#rNav').hidden=rPer==='personalizzato';
+ const [da,a]=intervallo(rPer,rRif);
+ if(rPer==='personalizzato'&&(!rDa||!rA||rDa>rA)){box.innerHTML='<p class="msg">Scegli una data di inizio e una di fine.</p>';return}
+ $('#rLbl').textContent=etichetta(rPer,da,a);
+ const n=nGiorni(da,a),pa=addDays(da,-n),pb=addDays(da,-1);
+ box.innerHTML='<p class="msg">Carico…</p>';
+ let cur,prev;try{[cur,prev]=await Promise.all([api(`giorni?da=${da}&a=${a}`),api(`giorni?da=${pa}&a=${pb}`)])}catch(e){if(seq===rSeq)box.innerHTML='<p class="msg">Non riesco a leggere i dati.</p>';return}
+ if(seq!==rSeq)return;
+ const oggi=today(),fine=a<oggi?a:oggi,utili=da>oggi?0:nGiorni(da,fine);
+ const compilati=cur.length;
+ if(!fields.length){box.innerHTML='<p class="msg">Prima imposta i tuoi campi nella scheda <a href="#campi">Campi</a>.</p>';return}
+ // Strisce giorno per giorno solo fino a 31 giorni; per periodi lunghi, barre per mese
+ const lungo=n>62;const byDay={};cur.forEach(g=>byDay[g.data]=g);
+ const mesi=[];if(lungo){let t=pd(da);while(ds(t)<=a){const k=ds(t).slice(0,7);if(!mesi.includes(k))mesi.push(k);t=new Date(t.getFullYear(),t.getMonth()+1,1)}}
+ const sn=fields.filter(f=>f.tipo==='sn'),altri=fields.filter(f=>f.tipo!=='sn');
+ const cardSN=f=>{const s=statCampo(f,cur),p=statCampo(f,prev);
+  const delta=s.pct!==null&&p.pct!==null?s.pct-p.pct:null;
+  let vis='';
+  if(!lungo&&n<=31){vis='<div class="dots" aria-hidden="true">'+[...Array(n)].map((_,i)=>{const x=byDay[addDays(da,i)]?.valori?.[f.id];return `<i class="${x==='sì'?'y':x==='no'?'n':''}"></i>`}).join('')+'</div>'}
+  else if(lungo){vis='<div class="mbars" aria-hidden="true">'+mesi.map(m=>{const r=cur.filter(g=>g.data.startsWith(m));const q=statCampo(f,r);
+   return `<span title="${esc(MESI[+m.slice(5)-1])}"><i style="height:${q.pct??0}%"></i><b>${esc(MESI[+m.slice(5)-1].slice(0,1).toUpperCase())}</b></span>`}).join('')+'</div>'}
+  return card({t:f.nome,e:EMO_MAP[f.id]||emojiFor(f.nome,f.tipo),tag:s.pct===null?'nessun dato':s.pct+'% sì',
+   body:`<div class="bar"><span style="width:${s.pct??0}%"></span></div><small class="note">${s.si} sì · ${s.no} no${s.tot<utili?` · ${utili-s.tot} senza risposta`:''}${delta!==null?` · <span class="${delta>=0?'up':'down'}">${delta>=0?'▲':'▼'} ${Math.abs(delta)} punti</span> sul periodo prima`:''}</small>${vis}`})};
+ const cardAltro=f=>{const s=statCampo(f,cur);let body;
+  if(f.tipo==='num'){const v=s.vals.map(Number).filter(x=>!isNaN(x));
+   body=v.length?`<div class="big">${num(v.reduce((x,y)=>x+y,0))}</div><small class="note">totale · media ${num(v.reduce((x,y)=>x+y,0)/v.length)} · min ${num(Math.min(...v))} · max ${num(Math.max(...v))} · ${v.length} giorni</small>`:'<small class="note">Nessun valore nel periodo</small>'}
+  else{const tot=s.vals.reduce((x,v)=>x+importi(v),0);const soldi=/spes|entrat|sold|euro|€|guadagn|incass/i.test(f.nome);
+   body=s.vals.length?`${soldi?`<div class="big">${euro(tot)}</div><small class="note">somma degli importi scritti · ${s.vals.length} voci</small>`:`<small class="note">${s.vals.length} giorni compilati</small>`}
+    <details><summary>Vedi le voci</summary><ul class="vlist">${cur.filter(g=>g.valori?.[f.id]).map(g=>`<li><b>${esc(fmtD(g.data))}</b> ${esc(g.valori[f.id])}</li>`).join('')}</ul></details>`:'<small class="note">Nessuna voce nel periodo</small>'}
+  return card({t:f.nome,e:EMO_MAP[f.id]||emojiFor(f.nome,f.tipo),tag:KIND[f.tipo]||'',body})};
+ const note=cur.filter(g=>g.note).slice().reverse();
+ const pctMedio=sn.length?Math.round(sn.map(f=>statCampo(f,cur).pct).filter(x=>x!==null).reduce((x,y,i,arr)=>x+y/arr.length,0)):null;
+ box.innerHTML=`<div class="kpis"><div><b>${compilati}/${utili||n}</b><small>giorni compilati</small></div>${pctMedio!==null&&compilati?`<div><b>${pctMedio}%</b><small>media dei sì</small></div>`:''}<div><b>${n}</b><small>${n===1?'giorno':'giorni'} nel periodo</small></div></div>`
+  +(compilati?'':'<p class="msg">Nessuna giornata salvata in questo periodo.</p>')
+  +(sn.length?`<h2 style="margin-top:20px">Abitudini</h2><div class="cards">${sn.map(cardSN).join('')}</div>`:'')
+  +(altri.length?`<h2 style="margin-top:20px">Numeri, spese e testi</h2><div class="cards">${altri.map(cardAltro).join('')}</div>`:'')
+  +(note.length?`<h2 style="margin-top:20px">Note</h2><details><summary>${note.length} note nel periodo</summary><ul class="vlist">${note.map(g=>`<li><b>${esc(fmtD(g.data))}</b> ${esc(g.note)}</li>`).join('')}</ul></details>`:'');}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!ready)return;
+ if(b.dataset.per){rPer=b.dataset.per;if(rPer==='personalizzato'&&!rDa){const [x,y]=intervallo('mese',today());rDa=x;rA=today();$('#rDa').value=rDa;$('#rA').value=rA}renderRiepilogo();return}
+ if(b.id==='rPrev'||b.id==='rNext'){rRif=sposta(rPer,rRif,b.id==='rPrev'?-1:1);renderRiepilogo();return}
+ if(b.id==='rOggi'){rRif=today();renderRiepilogo();return}});
+['#rDa','#rA'].forEach(s=>$(s).addEventListener('change',()=>{rDa=$('#rDa').value;rA=$('#rA').value;renderRiepilogo()}));
 }
 </script>
 </body>
