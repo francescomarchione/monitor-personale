@@ -1,6 +1,6 @@
 # Monitor personale
 
-App web per fissare obiettivi e fare il check-in serale delle abitudini (sonno, allenamento, programmazione, spese…).
+App web per fissare obiettivi e fare il check-in serale delle abitudini (sonno, allenamento, programmazione…).
 
 - **Oggi**: compili la giornata con sì/no, numeri o testo e vedi la striscia degli ultimi 7 giorni.
 - **Obiettivi**: obiettivi con orizzonte, scadenza e barra di progresso.
