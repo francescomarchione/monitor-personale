@@ -84,6 +84,13 @@ header h1,header .sub{padding-right:clamp(150px,34vw,300px)}
 .vlist{margin:8px 0 0;padding-left:18px;max-height:260px;overflow:auto}.vlist li{margin:4px 0;overflow-wrap:anywhere}details summary{cursor:pointer;font-weight:700;margin-top:8px}
 .mbars{display:flex;gap:4px;align-items:flex-end;height:70px;margin-top:10px}.mbars span{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;align-items:center}.mbars i{display:block;width:100%;background:var(--ok);border-radius:3px 3px 0 0;min-height:2px}.mbars b{font-size:10px;color:var(--mut);font-weight:600}
 #v-riepilogo .dots{flex-wrap:wrap}#v-riepilogo .bar span{background:var(--ok)}
+.cals{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin-top:16px}.cal>b{display:block;margin-bottom:6px}
+.cg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.cw{text-align:center;font-size:12px;color:var(--mut);font-weight:700}
+.cd{display:flex;align-items:center;justify-content:center;aspect-ratio:1;min-width:0;padding:0;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-weight:700;font-size:14px}
+.cd.out{visibility:hidden}.cd.c1{background:var(--card)}.cd.c2{background:var(--sand)}.cd.c3{background:var(--ok);border-color:var(--ok);color:var(--bg)}.cd.c0{border:2px solid var(--cor);color:var(--cor)}
+.cd.td{box-shadow:inset 0 0 0 2px var(--cor)}.cd.on{outline:3px solid var(--ink);outline-offset:2px}#rDet .tag{display:inline-block;margin-left:6px}
+.leg{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.leg .cd{display:inline-block;width:16px;height:16px;border-radius:5px;aspect-ratio:auto}
+#rDet{margin-top:14px}
 </style>
 </head>
 <body>
@@ -109,8 +116,8 @@ header h1,header .sub{padding-right:clamp(150px,34vw,300px)}
   <p class="sub" id="hello" hidden></p>
   <div class="who" id="whoBar" hidden><span id="whoName"></span><button type="button" id="logoutTop">Esci</button></div>
   <nav id="nav" hidden>
-    <a href="#oggi" data-v="oggi">Oggi</a>
-    <a href="#riepilogo" data-v="riepilogo">Riepilogo</a>
+    <a href="#home" data-v="oggi">Home</a>
+    <a href="#calendario" data-v="riepilogo">Calendario</a>
     <a href="#obiettivi" data-v="obiettivi">Obiettivi</a>
     <a href="#campi" data-v="campi">Campi</a>
     <a href="#amici" data-v="amici">Amici</a>
@@ -131,6 +138,7 @@ header h1,header .sub{padding-right:clamp(150px,34vw,300px)}
   </div>
 
   <section class="view" id="v-oggi">
+    <div id="homeSum" class="kpis" style="margin-bottom:16px"></div>
     <div class="grid"><div><label for="day">Giorno</label><input type="date" id="day"></div></div>
     <div id="dayList"></div>
     <label for="dayNote">Note della giornata</label>
@@ -169,7 +177,8 @@ header h1,header .sub{padding-right:clamp(150px,34vw,300px)}
   </section>
 
   <section class="view" id="v-riepilogo">
-    <h2>Riepilogo</h2>
+    <h2>Calendario</h2>
+    <div class="seg" id="rVis" role="group" aria-label="Visualizzazione"><button type="button" data-vis="giorno">Per giorno</button><button type="button" data-vis="campo">Per campo</button></div>
     <div class="seg" id="rPer" role="group" aria-label="Periodo">
       <button type="button" data-per="giorno">Giorno</button><button type="button" data-per="settimana">Settimana</button><button type="button" data-per="mese">Mese</button><button type="button" data-per="anno">Anno</button><button type="button" data-per="personalizzato">Date</button>
     </div>
@@ -307,7 +316,7 @@ async function api(path,method='GET',data={}){
 let ready=false,me=null,fields=[],goals=[],settings={},days={},editGoal=null,editField=null,dayVals={};
 let reqIn=[],reqOut=[],searchT=0,reg=false,poll=0;
 
-function show(){const v=(location.hash||'#oggi').slice(1);const ok=['oggi','riepilogo','obiettivi','campi','amici'].includes(v)?v:'oggi';
+function show(){const v0=(location.hash||'#home').slice(1);const v={home:'oggi',calendario:'riepilogo'}[v0]||v0;const ok=['oggi','riepilogo','obiettivi','campi','amici'].includes(v)?v:'oggi';
  document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+ok&&ready));
  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===ok));
  if(ok==='riepilogo'&&ready&&typeof renderRiepilogo==='function')renderRiepilogo();}
@@ -357,7 +366,7 @@ function renderGoals(){
  $('#goalList').innerHTML=goals.length?goals.map(g=>goalHTML(g,true)).join(''):'<p class="msg">Nessun obiettivo. Scrivi il primo qui sotto: piccolo e con una data.</p>';
  }
 function renderDay(){
- const d=$('#day').value||today();
+ const d=$('#day').value||today();renderHomeSum(d);
  $('#dayList').innerHTML=fields.length?fields.map(f=>{const v=dayVals[f.id]??'';
   const k=f.tipo==='sn'?f.id:f.id+':ok';const c=dayVals[k]??'';
   const yn=`<div class="yn"><button class="ck y ${c==='sì'?'sel':''}" data-sn="${esc(k)}" data-val="sì" aria-pressed="${c==='sì'}">✓ Sì</button><button class="ck n ${c==='no'?'seln':''}" data-sn="${esc(k)}" data-val="no" aria-pressed="${c==='no'}">✗ No</button></div>`;
@@ -495,7 +504,32 @@ const GSET=['lun','mar','mer','gio','ven','sab','dom'];
 const pd=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
 const ds=t=>t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
 const nGiorni=(a,b)=>Math.round((pd(b)-pd(a))/864e5)+1;
-let rPer='settimana',rRif=today(),rDa='',rA='',rSeq=0;
+// Calendario per giorno: griglia dei mesi, ogni giorno colorato in base ai sì
+let rVis='giorno',rSel='';
+const pctGiorno=g=>{const k=fields.filter(f=>f.tipo==='sn');if(!g||!k.length)return null;const r=k.map(f=>g.valori?.[f.id]).filter(x=>x==='sì'||x==='no');return r.length?Math.round(r.filter(x=>x==='sì').length/r.length*100):null};
+function calHtml(da,a,byDay){const out=[];let t=pd(da);t=new Date(t.getFullYear(),t.getMonth(),1);const oggi=today();
+ while(ds(t)<=a){const y=t.getFullYear(),m=t.getMonth(),lead=(t.getDay()+6)%7,len=new Date(y,m+1,0).getDate();
+  let c=GSET.map(g=>`<span class="cw">${g[0].toUpperCase()}</span>`).join('')+'<span></span>'.repeat(lead);
+  for(let d=1;d<=len;d++){const k=ds(new Date(y,m,d));if(k<da||k>a){c+=`<span class="cd out">${d}</span>`;continue}
+   const g=byDay[k],p=pctGiorno(g);const cl=!g?'':p===null?'c1':p>=70?'c3':p>=40?'c2':'c0';
+   c+=`<button type="button" class="cd ${cl}${k===oggi?' td':''}${k===rSel?' on':''}" data-cd="${k}" aria-label="${esc(fmtD(k))}${p!==null?', '+p+'% sì':g?', compilato':', vuoto'}">${d}</button>`}
+  out.push(`<div class="cal"><b>${MESI[m].replace(/^./,x=>x.toUpperCase())} ${y}</b><div class="cg">${c}</div></div>`);t=new Date(y,m+1,1)}
+ return `<div class="cals">${out.join('')}</div><p class="note leg"><span class="cd c3"></span> 70% sì o più <span class="cd c2"></span> 40-69% <span class="cd c0"></span> meno del 40% <span class="cd"></span> vuoto</p><div id="rDet"></div>`}
+function dettaglio(k,byDay){const g=byDay[k];const el=$('#rDet');if(!el)return;
+ if(!g){el.innerHTML=`<div class="tcard"><b>${esc(etichetta('giorno',k,k))}</b><p class="note">Nessun dato salvato.</p><div class="acts"><button class="pri" data-edit="${k}">Compila questo giorno</button></div></div>`;return}
+ const righe=fields.map(f=>{const kk=f.tipo==='sn'?f.id:f.id+':ok';const sn=g.valori?.[kk],v=f.tipo!=='sn'?g.valori?.[f.id]:'';
+  return `<li><span aria-hidden="true">${EMO_MAP[f.id]||emojiFor(f.nome,f.tipo)}</span> <b>${esc(f.nome)}</b>: ${sn==='sì'?'<span class="up">✓ sì</span>':sn==='no'?'<span class="down">✗ no</span>':'<span class="note">—</span>'}${v?' · '+esc(v):''}</li>`}).join('');
+ el.innerHTML=`<div class="tcard"><b>${esc(etichetta('giorno',k,k))}</b>${pctGiorno(g)!==null?` <span class="tag">${pctGiorno(g)}% sì</span>`:''}<ul class="vlist" style="max-height:none;list-style:none;padding:0">${righe}</ul>${g.note?`<p class="note">📝 ${esc(g.note)}</p>`:''}<div class="acts"><button data-edit="${k}">Modifica</button></div></div>`;
+ el.scrollIntoView({behavior:'smooth',block:'nearest'})}
+let rByDay={};
+// Home: com'è andata la settimana e cosa manca oggi
+function renderHomeSum(d){const el=$('#homeSum');if(!el)return;const o=today();
+ const sett=[...Array(7)].map((_,i)=>addDays(o,-i));const fatti=sett.filter(k=>days[k]).length;
+ const chk=fields.map(f=>f.tipo==='sn'?f.id:f.id+':ok');const src=d===o?dayVals:(days[o]?.valori||{});
+ const manca=chk.filter(k=>src[k]!=='sì'&&src[k]!=='no').length;
+ const p=sett.map(k=>pctGiorno(days[k])).filter(x=>x!==null);const media=p.length?Math.round(p.reduce((x,y)=>x+y,0)/p.length):null;
+ el.innerHTML=`<div><b>${fatti}/7</b><small>giorni compilati negli ultimi 7</small></div>${media!==null?`<div><b>${media}%</b><small>media dei sì</small></div>`:''}<div><b>${fields.length?(manca?manca:'✓'):'—'}</b><small>${!fields.length?'nessun campo':manca?(manca===1?'voce da compilare oggi':'voci da compilare oggi'):'oggi è tutto compilato'}</small></div>`}
+let rPer='mese',rRif=today(),rDa='',rA='',rSeq=0;
 // Intervallo [da,a] del periodo che contiene la data di riferimento
 function intervallo(per,rif){const t=pd(rif);
  if(per==='giorno')return [rif,rif];
@@ -522,6 +556,7 @@ function statCampo(f,righe){const k=f.tipo==='sn'?f.id:f.id+':ok';
 async function renderRiepilogo(){
  const box=$('#rOut');const seq=++rSeq;
  document.querySelectorAll('#rPer button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.per===rPer));
+ document.querySelectorAll('#rVis button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.vis===rVis));
  $('#rCustom').hidden=rPer!=='personalizzato';$('#rNav').hidden=rPer==='personalizzato';
  const [da,a]=intervallo(rPer,rRif);
  if(rPer==='personalizzato'&&(!rDa||!rA||rDa>rA)){box.innerHTML='<p class="msg">Scegli una data di inizio e una di fine.</p>';return}
@@ -556,10 +591,15 @@ async function renderRiepilogo(){
  const pctMedio=sn.length?Math.round(sn.map(f=>statCampo(f,cur).pct).filter(x=>x!==null).reduce((x,y,i,arr)=>x+y/arr.length,0)):null;
  box.innerHTML=`<div class="kpis"><div><b>${compilati}/${utili||n}</b><small>giorni compilati</small></div>${pctMedio!==null&&compilati?`<div><b>${pctMedio}%</b><small>media dei sì</small></div>`:''}<div><b>${n}</b><small>${n===1?'giorno':'giorni'} nel periodo</small></div></div>`
   +(compilati?'':'<p class="msg">Nessuna giornata salvata in questo periodo.</p>')
+  +(rVis==='giorno'?calHtml(da,a,byDay):''
   +(sn.length?`<h2 style="margin-top:20px">Abitudini</h2><div class="cards">${sn.map(cardSN).join('')}</div>`:'')
   +(altri.length?`<h2 style="margin-top:20px">Numeri e testi</h2><div class="cards">${altri.map(cardAltro).join('')}</div>`:'')
-  +(note.length?`<h2 style="margin-top:20px">Note</h2><details><summary>${note.length} note nel periodo</summary><ul class="vlist">${note.map(g=>`<li><b>${esc(fmtD(g.data))}</b> ${esc(g.note)}</li>`).join('')}</ul></details>`:'');}
+  +(note.length?`<h2 style="margin-top:20px">Note</h2><details><summary>${note.length} note nel periodo</summary><ul class="vlist">${note.map(g=>`<li><b>${esc(fmtD(g.data))}</b> ${esc(g.note)}</li>`).join('')}</ul></details>`:''));
+ rByDay=byDay;if(rVis==='giorno'&&rSel&&rSel>=da&&rSel<=a)dettaglio(rSel,byDay);}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!ready)return;
+ if(b.dataset.vis){rVis=b.dataset.vis;renderRiepilogo();return}
+ if(b.dataset.cd){rSel=b.dataset.cd;document.querySelectorAll('.cd.on').forEach(x=>x.classList.remove('on'));b.classList.add('on');dettaglio(rSel,rByDay);return}
+ if(b.dataset.edit){$('#day').value=b.dataset.edit;location.hash='#home';loadDay();scrollTo(0,0);return}
  if(b.dataset.per){rPer=b.dataset.per;if(rPer==='personalizzato'&&!rDa){const [x,y]=intervallo('mese',today());rDa=x;rA=today();$('#rDa').value=rDa;$('#rA').value=rA}renderRiepilogo();return}
  if(b.id==='rPrev'||b.id==='rNext'){rRif=sposta(rPer,rRif,b.id==='rPrev'?-1:1);renderRiepilogo();return}
  if(b.id==='rOggi'){rRif=today();renderRiepilogo();return}});
