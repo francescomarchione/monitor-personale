@@ -135,7 +135,7 @@ header h1,header .sub{padding-right:clamp(150px,34vw,300px)}
     <div class="grid"><div><label for="day">Giorno</label><input type="date" id="day"></div></div>
     <div id="dayList"></div>
     <label for="dayNote">Note della giornata</label>
-    <textarea id="dayNote" maxlength="2000" placeholder="Spese, entrate, com'è andata…"></textarea>
+    <textarea id="dayNote" maxlength="2000" placeholder="Com'è andata…"></textarea>
     <div class="acts"><button class="pri" id="saveDay">Salva la giornata</button></div>
   </section>
 
@@ -226,8 +226,7 @@ const KIND={sn:'sì/no',num:'numero',txt:'testo'};
 const TEMPLATE=[
  ['Sonno','sn','sì con 7 ore o più'],['Allenamento','sn','solo pesi o corsa a casa, il calcio non conta'],
  ['Programmazione','sn','il corso non conta'],['Sgarro','sn','no se non dico altro'],['Giocato','sn','no se non dico altro'],
- ['Lavaggio denti mattina','sn',''],['Lavaggio denti sera','sn','se non è ancora fatto, chiedimi conferma dopo'],
- ['Spese','txt','importo e cosa'],['Entrate','txt','importo e da dove']];
+ ['Lavaggio denti mattina','sn',''],['Lavaggio denti sera','sn','se non è ancora fatto, chiedimi conferma dopo']];
 
 // Dati su Supabase: stessa interfaccia api(percorso, metodo, dati) usata dal resto della pagina.
 // La sicurezza sta nelle regole RLS di supabase/schema.sql: qui ogni utente agisce solo con il proprio login.
@@ -328,14 +327,16 @@ function show(){const v=(location.hash||'#oggi').slice(1);const ok=['oggi','riep
  if(ok==='riepilogo'&&ready&&typeof renderRiepilogo==='function')renderRiepilogo();}
 addEventListener('hashchange',show);show();
 
-async function loadFields(){try{fields=await api('campi')}catch{toast('Errore nel leggere i campi')}renderFields()}
+// Spese, entrate e uscite non si mostrano più (i dati restano salvati nel database)
+const SOLDI=/spes|entrat|uscit/i;const senzaSoldi=l=>(l||[]).filter(f=>!SOLDI.test(f.nome||''));
+async function loadFields(){try{fields=senzaSoldi(await api('campi'))}catch{toast('Errore nel leggere i campi')}renderFields()}
 async function loadGoals(){try{goals=await api('obiettivi')}catch{toast('Errore nel leggere gli obiettivi')}renderGoals()}
 
 const EMOJI=[['sonno|dorm|letto|riposo','😴'],['denti|dente|spazzol|igiene','🪥'],['medicin|farmac|pillol|terapi','💊'],['sgarr|dolc|zuccher|merend','🍩'],
  ['gioc|scommess|azzard|slot|casino','🎲'],['github|git\b|pubblic','🐙'],['\bnote\b|nota|appunt','🗒️'],['corsa|corr|jogging|passi|camminat','🏃'],
  ['allen|palestra|sport|gym|workout|fitness|pesi|nuoto|bici','💪'],['yoga|meditaz|mindful|respir|relax','🧘'],
- ['programm|codice|codic|sviluppo|software|app\b','💻'],['studi|lettur|leggere|libro|libri|corso|esame|imparar','📚'],['entrat|guadagn|stipendi|reddito|incass','💶'],
- ['spes|sold|risparm|euro|budget|€|acquist','💸'],['acqua|idrat|bere|bevut','💧'],['dieta|mangi|cibo|alimenta|calori|pasto|pasti|frutta|verdur','🥗'],['peso|kg|bilancia','⚖️'],
+ ['programm|codice|codic|sviluppo|software|app\b','💻'],['studi|lettur|leggere|libro|libri|corso|esame|imparar','📚'],
+ ['acqua|idrat|bere|bevut','💧'],['dieta|mangi|cibo|alimenta|calori|pasto|pasti|frutta|verdur','🥗'],['peso|kg|bilancia','⚖️'],
  ['umore|mood|felic|ansia|stress','😊'],['lavoro|remoto|client|progett|carriera|business|candidatur','💼'],['famigli|amic|social|coppia|partner|figli|ragazza','👥'],
  ['fum|sigaret','🚭'],['alcol|vino|birra','🍷'],['caffe','☕'],['music|chitarr|piano|canto','🎵'],['scrittur|scriver|diario|blog','✍️'],
  ['casa|pulizi|faccende|ordine|bucato','🏠'],['salute|medic|vitamin|dottor|visita','🩺'],['viagg|vacanz|tenerife','✈️'],['telefon|schermo|social media|tv|netflix','📱'],
@@ -429,7 +430,7 @@ async function seeFriend(u){
  v.innerHTML=`<div class="acts" style="margin-top:0"><button class="ghost" data-back="1">← Torna agli amici</button></div><div style="margin:8px 0 16px">${person(f.nome)}</div><p class="msg">Carico…</p>`;
  const end=today(),dates=[...Array(14)].map((_,i)=>addDays(end,i-13));
  try{
-  const r=await api(`amici/${u}?da=${dates[0]}&a=${end}`);const cf=r.campi,dd={};r.giorni.forEach(x=>{dd[x.data]=x});
+  const r=await api(`amici/${u}?da=${dates[0]}&a=${end}`);const cf=senzaSoldi(r.campi),dd={};r.giorni.forEach(x=>{dd[x.data]=x});
   const goalsH=r.obiettivi.length?r.obiettivi.map(x=>goalHTML(x,false)).join(''):'<p class="msg">Nessun obiettivo impostato.</p>';
   const habits=cf.length?cf.map(x=>{const k=x.tipo==='sn'?x.id:x.id+':ok';const vals=dates.map(dt=>dd[dt]?.valori?.[k]);const si=vals.filter(z=>z==='sì').length,tot=vals.filter(z=>z==='sì'||z==='no').length;
    return `<div class="fgrid"><div><b>${esc(x.nome)}</b>${x.regola?`<small class="note" style="display:block">${esc(x.regola)}</small>`:''}<div class="dots" title="Ultimi 14 giorni">${vals.map(z=>`<i class="${z==='sì'?'y':z==='no'?'n':''}"></i>`).join('')}</div></div><span class="pct">${tot?Math.round(si/tot*100)+'% sì':'—'}</span></div>`}).join(''):'<p class="msg">Nessun campo impostato.</p>';
@@ -464,7 +465,7 @@ document.addEventListener('click',async e=>{
  if(b.id==='cancelGoal'){resetGoal();return}
  if(b.dataset.eg){const g=goals.find(x=>x.id===b.dataset.eg);if(!g)return;editGoal=g.id;$('#gT').value=g.titolo;$('#gK').value=g.orizzonte;$('#gD').value=g.scadenza||'';$('#gP').value=g.progresso;$('#gN').value=g.nota||'';$('#goalFormT').textContent='Aggiorna obiettivo';$('#cancelGoal').hidden=false;$('#gP').focus();return}
  if(b.dataset.dg){if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Conferma';return}await api('obiettivi/'+b.dataset.dg,'DELETE');await loadGoals();return}
- if(b.id==='saveField'){const nm=$('#fN').value.trim();if(!nm){toast('Dai un nome al campo');return}
+ if(b.id==='saveField'){const nm=$('#fN').value.trim();if(!nm){toast('Dai un nome al campo');return}if(SOLDI.test(nm)){toast('Spese, entrate e uscite non si tracciano più');return}
   const old=fields.find(x=>x.id===editField);const id=editField||uid();
   await api('campi/'+id,'PUT',{nome:nm,tipo:$('#fK').value,regola:$('#fR').value.trim(),ordine:old?old.ordine:(fields.length?Math.max(...fields.map(x=>x.ordine||0))+1:1)});
   resetField();await loadFields();toast('Campo salvato');return}
@@ -536,9 +537,6 @@ function etichetta(per,da,a){const x=pd(da),y=pd(a);
  if(per==='mese')return MESI[x.getMonth()].replace(/^./,c=>c.toUpperCase())+' '+x.getFullYear();
  if(per==='anno')return String(x.getFullYear());
  return fmtD(da)+' – '+fmtD(a)}
-// Somma gli importi scritti nel testo, es. "12,50 caffè e 3 € pane" -> 15.5
-function importi(txt){let s=0;String(txt||'').replace(/(\d+(?:[.,]\d{1,2})?)/g,m=>{s+=parseFloat(m.replace(',','.'));return m});return s}
-const euro=n=>n.toLocaleString('it-IT',{style:'currency',currency:'EUR'});
 const num=n=>n.toLocaleString('it-IT',{maximumFractionDigits:1});
 function statCampo(f,righe){const k=f.tipo==='sn'?f.id:f.id+':ok';
  const si=righe.filter(g=>g.valori?.[k]==='sì').length,no=righe.filter(g=>g.valori?.[k]==='no').length;
@@ -573,8 +571,8 @@ async function renderRiepilogo(){
  const cardAltro=f=>{const s=statCampo(f,cur);let body;
   if(f.tipo==='num'){const v=s.vals.map(Number).filter(x=>!isNaN(x));
    body=v.length?`<div class="big">${num(v.reduce((x,y)=>x+y,0))}</div><small class="note">totale · media ${num(v.reduce((x,y)=>x+y,0)/v.length)} · min ${num(Math.min(...v))} · max ${num(Math.max(...v))} · ${v.length} giorni</small>`:'<small class="note">Nessun valore nel periodo</small>'}
-  else{const tot=s.vals.reduce((x,v)=>x+importi(v),0);const soldi=/spes|entrat|sold|euro|€|guadagn|incass/i.test(f.nome);
-   body=s.vals.length?`${soldi?`<div class="big">${euro(tot)}</div><small class="note">somma degli importi scritti · ${s.vals.length} voci</small>`:`<small class="note">${s.vals.length} giorni compilati</small>`}
+  else{
+   body=s.vals.length?`<small class="note">${s.vals.length} giorni compilati</small>
     <details><summary>Vedi le voci</summary><ul class="vlist">${cur.filter(g=>g.valori?.[f.id]).map(g=>`<li><b>${esc(fmtD(g.data))}</b> ${esc(g.valori[f.id])}</li>`).join('')}</ul></details>`:'<small class="note">Nessuna voce nel periodo</small>'}
   return card({t:f.nome,e:EMO_MAP[f.id]||emojiFor(f.nome,f.tipo),tag:KIND[f.tipo]||'',body})};
  const note=cur.filter(g=>g.note).slice().reverse();
@@ -582,7 +580,7 @@ async function renderRiepilogo(){
  box.innerHTML=`<div class="kpis"><div><b>${compilati}/${utili||n}</b><small>giorni compilati</small></div>${pctMedio!==null&&compilati?`<div><b>${pctMedio}%</b><small>media dei sì</small></div>`:''}<div><b>${n}</b><small>${n===1?'giorno':'giorni'} nel periodo</small></div></div>`
   +(compilati?'':'<p class="msg">Nessuna giornata salvata in questo periodo.</p>')
   +(sn.length?`<h2 style="margin-top:20px">Abitudini</h2><div class="cards">${sn.map(cardSN).join('')}</div>`:'')
-  +(altri.length?`<h2 style="margin-top:20px">Numeri, spese e testi</h2><div class="cards">${altri.map(cardAltro).join('')}</div>`:'')
+  +(altri.length?`<h2 style="margin-top:20px">Numeri e testi</h2><div class="cards">${altri.map(cardAltro).join('')}</div>`:'')
   +(note.length?`<h2 style="margin-top:20px">Note</h2><details><summary>${note.length} note nel periodo</summary><ul class="vlist">${note.map(g=>`<li><b>${esc(fmtD(g.data))}</b> ${esc(g.note)}</li>`).join('')}</ul></details>`:'');}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!ready)return;
  if(b.dataset.per){rPer=b.dataset.per;if(rPer==='personalizzato'&&!rDa){const [x,y]=intervallo('mese',today());rDa=x;rA=today();$('#rDa').value=rDa;$('#rA').value=rA}renderRiepilogo();return}
