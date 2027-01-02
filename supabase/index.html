@@ -113,7 +113,6 @@ header h1,header .sub{padding-right:clamp(150px,34vw,300px)}
     <a href="#riepilogo" data-v="riepilogo">Riepilogo</a>
     <a href="#obiettivi" data-v="obiettivi">Obiettivi</a>
     <a href="#campi" data-v="campi">Campi</a>
-    <a href="#ciao" data-v="ciao">Il mio /ciao</a>
     <a href="#amici" data-v="amici">Amici</a>
   </nav>
 </div></header>
@@ -155,7 +154,7 @@ header h1,header .sub{padding-right:clamp(150px,34vw,300px)}
   </section>
 
   <section class="view" id="v-campi">
-    <p class="note">Sono le voci che dirai ogni sera. L'ordine qui è l'ordine del tuo /ciao.</p>
+    <p class="note">Sono le voci che compili ogni sera. Con ↑ cambi l'ordine.</p>
     <div id="fieldList"></div>
     <div class="acts" id="tplBox"></div>
     <div class="card">
@@ -169,19 +168,6 @@ header h1,header .sub{padding-right:clamp(150px,34vw,300px)}
     </div>
   </section>
 
-  <section class="view" id="v-ciao">
-    <div class="grid">
-      <div><label for="sCmd">Nome del comando</label><input id="sCmd" maxlength="40" placeholder="ciao"></div>
-      <div><label for="sName">Come ti chiamo</label><input id="sName" maxlength="80" placeholder="Il tuo nome"></div>
-    </div>
-    <label for="sIntro">Frase iniziale</label><input id="sIntro" maxlength="200" placeholder="Stasera dimmi:">
-    <div class="acts"><button id="saveSet">Salva impostazioni</button></div>
-    <h2 style="margin-top:28px">Risposta del tuo /ciao</h2>
-    <pre id="ciaoOut"></pre>
-    <div class="acts"><button class="pri" id="copyCiao">Copia risposta</button><button id="copySkill">Copia come skill</button></div>
-    <div class="acts" style="margin-top:28px"><button id="exportBtn">Esporta i miei dati (JSON)</button><button class="ghost" id="logoutBtn">Esci</button></div>
-    <p class="note">"Copia come skill" ti dà il testo di una skill Claude pronta: incollala in una nuova skill per avere il tuo /ciao in chat.</p>
-  </section>
   <section class="view" id="v-riepilogo">
     <h2>Riepilogo</h2>
     <div class="seg" id="rPer" role="group" aria-label="Periodo">
@@ -321,7 +307,7 @@ async function api(path,method='GET',data={}){
 let ready=false,me=null,fields=[],goals=[],settings={},days={},editGoal=null,editField=null,dayVals={};
 let reqIn=[],reqOut=[],searchT=0,reg=false,poll=0;
 
-function show(){const v=(location.hash||'#oggi').slice(1);const ok=['oggi','riepilogo','obiettivi','campi','ciao','amici'].includes(v)?v:'oggi';
+function show(){const v=(location.hash||'#oggi').slice(1);const ok=['oggi','riepilogo','obiettivi','campi','amici'].includes(v)?v:'oggi';
  document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+ok&&ready));
  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===ok));
  if(ok==='riepilogo'&&ready&&typeof renderRiepilogo==='function')renderRiepilogo();}
@@ -358,18 +344,18 @@ const fieldHead=f=>({t:f.nome,e:EMO_MAP[f.id]||emojiFor(f.nome,f.tipo),tag:KIND[
 function renderFields(){
  assegnaEmoji(fields);
  $('#fieldList').innerHTML=fields.length?'<div class="cards">'+fields.map((f,i)=>card({...fieldHead(f),
-  body:`<span class="note">Voce ${i+1} del tuo /ciao</span>`,
+  body:`<span class="note">Voce ${i+1}</span>`,
   acts:`<button class="ghost" data-up="${esc(f.id)}" ${i?'':'disabled'} aria-label="Sposta su">↑</button><button data-ef="${esc(f.id)}">Modifica</button><button class="ghost" data-df="${esc(f.id)}">Elimina</button>`})).join('')+'</div>'
   :'<p class="msg">Nessun campo ancora. Aggiungine uno qui sotto o parti da un modello.</p>';
  $('#tplBox').innerHTML=fields.length?'':'<button id="useTpl">Usa il modello del monitoraggio serale</button>';
- renderDay();renderCiao();}
+ renderDay();}
 function goalHTML(g,edit){const p=Math.max(0,Math.min(100,Number(g.progresso)||0));
  return `<div class="goal"><div class="top"><b style="font-size:18px">${esc(g.titolo)}</b><span class="tag">${esc(g.orizzonte||'')}${g.scadenza?' · entro '+esc(fmtD(g.scadenza)):''}</span></div>
   ${g.nota?`<small class="note">${esc(g.nota)}</small>`:''}<div class="bar"><span style="width:${p}%"></span></div>
   <div class="yn"><small class="note" style="flex:1;align-self:center">${p}% fatto</small>${edit?`<button data-eg="${esc(g.id)}">Aggiorna</button><button class="ghost" data-dg="${esc(g.id)}">Elimina</button>`:''}</div></div>`}
 function renderGoals(){
  $('#goalList').innerHTML=goals.length?goals.map(g=>goalHTML(g,true)).join(''):'<p class="msg">Nessun obiettivo. Scrivi il primo qui sotto: piccolo e con una data.</p>';
- renderCiao();}
+ }
 function renderDay(){
  const d=$('#day').value||today();
  $('#dayList').innerHTML=fields.length?fields.map(f=>{const v=dayVals[f.id]??'';
@@ -379,14 +365,6 @@ function renderDay(){
   const dots='<div class="dots" title="Ultimi 7 giorni">'+[6,5,4,3,2,1,0].map(n=>{const x=days[addDays(d,-n)]?.valori?.[k];return `<i class="${x==='sì'?'y':x==='no'?'n':''}"></i>`}).join('')+'</div>';
   return `<div class="row"><div><b>${esc(f.nome)}</b>${f.regola?`<small>${esc(f.regola)}</small>`:''}${dots}</div>${ctl}</div>`}).join('')
   :'<p class="msg">Prima imposta i tuoi campi nella scheda <a href="#campi">Campi</a>.</p>';}
-function ciaoText(){
- const intro=settings.intro||'Stasera dimmi:';
- const lines=fields.map((f,i)=>`${i+1}. ${f.nome}${f.regola?' ('+f.regola+')':''}`);
- return (settings.nome?settings.nome+', '+intro.charAt(0).toLowerCase()+intro.slice(1):intro)+'\n'+(lines.join('\n')||'(nessun campo)');}
-function renderCiao(){$('#ciaoOut').textContent=ciaoText();}
-function skillText(){const cmd=(settings.cmd||'ciao').replace(/[^a-z0-9-]/gi,'').toLowerCase()||'ciao';
- const g=goals.length?'\n\nObiettivi di riferimento:\n'+goals.map(x=>'- '+x.titolo+(x.scadenza?' (entro '+x.scadenza+')':'')).join('\n'):'';
- return `---\nname: ${cmd}\ndescription: Usa quando scrivo /${cmd}: rispondi solo con l'elenco dei campi da dire nel check-in serale.\n---\n\nQuando scrivo /${cmd}, rispondi solo con questo testo, senza aggiungere altro:\n\n${ciaoText()}${g}\n`;}
 async function copy(t){try{await navigator.clipboard.writeText(t);toast('Copiato')}catch{toast('Copia non riuscita: seleziona il testo a mano')}}
 
 async function loadDay(){const d=$('#day').value||today();
@@ -475,9 +453,6 @@ document.addEventListener('click',async e=>{
  if(b.dataset.up){const i=fields.findIndex(x=>x.id===b.dataset.up);if(i<1)return;const a=fields[i],c=fields[i-1];
   await api('campi/'+a.id,'PUT',{...a,ordine:c.ordine});await api('campi/'+c.id,'PUT',{...c,ordine:a.ordine});await loadFields();return}
  if(b.id==='useTpl'){b.disabled=true;for(let i=0;i<TEMPLATE.length;i++){const [nome,tipo,regola]=TEMPLATE[i];await api('campi/'+uid(),'PUT',{nome,tipo,regola,ordine:i+1})}await loadFields();toast('Modello caricato');return}
- if(b.id==='saveSet'){settings=await api('impostazioni','PUT',{cmd:$('#sCmd').value.trim()||'ciao',nome:$('#sName').value.trim(),intro:$('#sIntro').value.trim()});renderCiao();hello();toast('Impostazioni salvate');return}
- if(b.id==='copyCiao'){copy(ciaoText());return}
- if(b.id==='copySkill'){copy(skillText());return}
  if(b.dataset.req){b.disabled=true;await api('richieste','POST',{a:n});await loadSocial();toast('Richiesta inviata');return}
  if(b.dataset.acc){await api(`richieste/${n}/accetta`,'POST');await loadSocial();toast('Ora siete amici');return}
  if(b.dataset.rm){if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Conferma';return}await api('richieste/'+n,'DELETE');await loadSocial();toast('Fatto');return}
@@ -504,7 +479,7 @@ async function start(){
  $('#login').hidden=true;$('#status').hidden=true;ready=true;show();
  $('#pubName').value=me.nome||'';
  try{settings=await api('impostazioni')}catch{settings={}}
- $('#sCmd').value=settings.cmd||'';$('#sName').value=settings.nome||'';$('#sIntro').value=settings.intro||'';hello();
+ hello();
  await Promise.all([loadFields(),loadGoals(),loadSocial()]);loadDay();
  clearInterval(poll);poll=setInterval(()=>{if(document.visibilityState==='visible')loadSocial()},30000);}
 
