@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="20270102155412">
+<meta name="build" content="20270102155600">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Monitor personale</title>
 <meta name="description" content="App personale per fissare obiettivi e fare il check-in serale delle abitudini.">
@@ -84,7 +84,7 @@ header h1,header .sub{padding-right:clamp(150px,34vw,300px)}
 .big{font-size:24px;font-weight:800;margin:6px 0 2px}.up{color:var(--ok);font-weight:700}.down{color:var(--cor);font-weight:700}
 .vlist{margin:8px 0 0;padding-left:18px;max-height:260px;overflow:auto}.vlist li{margin:4px 0;overflow-wrap:anywhere}details summary{cursor:pointer;font-weight:700;margin-top:8px}
 .mbars{display:flex;gap:4px;align-items:flex-end;height:70px;margin-top:10px}.mbars span{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;align-items:center}.mbars i{display:block;width:100%;background:var(--ok);border-radius:3px 3px 0 0;min-height:2px}.mbars b{font-size:10px;color:var(--mut);font-weight:600}
-#v-riepilogo .dots{flex-wrap:wrap}#v-riepilogo .bar span{background:var(--ok)}
+#v-riepilogo .dots{flex-wrap:wrap}#v-riepilogo .bar{background:var(--cor)}#v-riepilogo .bar span{background:var(--ok)}
 .cals{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin-top:16px}.cal>b{display:block;margin-bottom:6px}
 .cg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.cw{text-align:center;font-size:12px;color:var(--mut);font-weight:700}
 .cd{display:flex;align-items:center;justify-content:center;aspect-ratio:1;min-width:0;padding:0;border-radius:10px;border:1px solid var(--vuoto);background:var(--vuoto);color:var(--mut);font-weight:700;font-size:14px}
@@ -93,7 +93,8 @@ header h1,header .sub{padding-right:clamp(150px,34vw,300px)}
 .leg{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.leg .cd{display:inline-block;width:16px;height:16px;border-radius:5px;aspect-ratio:auto}
 #rDet{margin-top:14px}
 .gday{border-top:1px solid var(--line);padding:12px 0}.gday>b{display:block;margin-bottom:6px}.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}.lab{font-size:13px;font-weight:800;margin-right:2px}
-.chip{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);font-size:13px;font-weight:600;background:var(--bg)}.chip.y{background:var(--ok);border-color:var(--ok);color:var(--okt)}.chip.n{border:2px solid var(--cor);color:var(--cor)}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);font-size:13px;font-weight:600;background:var(--bg)}.chip.y{background:var(--ok);border-color:var(--ok);color:var(--okt)}.chip.n{background:var(--cor);border-color:var(--cor);color:#fff}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.pg{color:var(--ok);font-weight:800}.pr{color:var(--cor);font-weight:800}
 </style>
 </head>
 <body>
@@ -350,7 +351,8 @@ function assegnaEmoji(list){EMO_MAP={};const usate=new Set();
 function emojiFor(txt,tipo){const t=String(txt||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
  for(const [re,e] of EMOJI)if(re.test(t))return e;
  return {sn:'✅',num:'🔢',txt:'📝'}[tipo]||'🎯'}
-const card=({t,e,tag,sub,body,acts})=>`<div class="tcard"><div class="top"><b>${e?`<span aria-hidden="true">${e}</span> `:''}${esc(t)}</b>${tag?`<span class="tag">${esc(tag)}</span>`:''}</div>
+const PP=p=>`<span class="pg">${p}%<span class="sr"> sì</span></span> <span class="pr">${100-p}%<span class="sr"> no</span></span>`;
+const card=({t,e,tag,tagH,sub,body,acts})=>`<div class="tcard"><div class="top"><b>${e?`<span aria-hidden="true">${e}</span> `:''}${esc(t)}</b>${tagH?`<span class="tag">${tagH}</span>`:tag?`<span class="tag">${esc(tag)}</span>`:''}</div>
  ${sub?`<small class="note">${esc(sub)}</small>`:''}<div class="tbody">${body||''}</div><div class="yn tacts">${acts||''}</div></div>`;
 const fieldHead=f=>({t:f.nome,e:EMO_MAP[f.id]||emojiFor(f.nome,f.tipo),tag:KIND[f.tipo]||'',sub:f.regola});
 function renderFields(){
@@ -424,7 +426,7 @@ async function seeFriend(u){
   const r=await api(`amici/${u}?da=${dates[0]}&a=${end}`);const cf=senzaSoldi(r.campi),dd={};r.giorni.forEach(x=>{dd[x.data]=x});
   const goalsH=r.obiettivi.length?r.obiettivi.map(x=>goalHTML(x,false)).join(''):'<p class="msg">Nessun obiettivo impostato.</p>';
   const habits=cf.length?cf.map(x=>{const k=x.tipo==='sn'?x.id:x.id+':ok';const vals=dates.map(dt=>dd[dt]?.valori?.[k]);const si=vals.filter(z=>z==='sì').length,tot=vals.filter(z=>z==='sì'||z==='no').length;
-   return `<div class="fgrid"><div><b>${esc(x.nome)}</b>${x.regola?`<small class="note" style="display:block">${esc(x.regola)}</small>`:''}<div class="dots" title="Ultimi 14 giorni">${vals.map(z=>`<i class="${z==='sì'?'y':z==='no'?'n':''}"></i>`).join('')}</div></div><span class="pct">${tot?Math.round(si/tot*100)+'% sì · '+(100-Math.round(si/tot*100))+'% no':'—'}</span></div>`}).join(''):'<p class="msg">Nessun campo impostato.</p>';
+   return `<div class="fgrid"><div><b>${esc(x.nome)}</b>${x.regola?`<small class="note" style="display:block">${esc(x.regola)}</small>`:''}<div class="dots" title="Ultimi 14 giorni">${vals.map(z=>`<i class="${z==='sì'?'y':z==='no'?'n':''}"></i>`).join('')}</div></div><span class="pct">${tot?PP(Math.round(si/tot*100)):'—'}</span></div>`}).join(''):'<p class="msg">Nessun campo impostato.</p>';
   const notes=dates.slice().reverse().filter(dt=>dd[dt]&&(dd[dt].note||cf.some(x=>x.tipo!=='sn'&&dd[dt].valori?.[x.id]))).map(dt=>{
    const extra=cf.filter(x=>x.tipo!=='sn'&&dd[dt].valori?.[x.id]).map(x=>`${esc(x.nome)}: ${esc(dd[dt].valori[x.id])}`).join(' · ');
    return `<div class="goal"><b>${esc(fmtD(dt))}</b>${extra?`<div>${extra}</div>`:''}${dd[dt].note?`<small class="note" style="display:block">${esc(dd[dt].note)}</small>`:''}</div>`}).join('');
@@ -525,14 +527,14 @@ function elencoGiorni(da,a,byDay){const ks=Object.keys(byDay).filter(k=>k>=da&&k
  const chip=(f,c)=>`<span class="chip ${c}"><span aria-hidden="true">${EMO_MAP[f.id]||emojiFor(f.nome,f.tipo)}</span> ${esc(f.nome)}</span>`;
  const righe=ks.map(k=>{const g=byDay[k];const si=[],no=[],vuoti=[];
   fields.forEach(f=>{const x=g.valori?.[f.tipo==='sn'?f.id:f.id+':ok'];(x==='sì'?si:x==='no'?no:vuoti).push(f)});
-  const pg=pctGiorno(g);return `<div class="gday"><b>${esc(etichetta('giorno',k,k))}${pg!==null?` <span class="tag">${pg}% sì · ${100-pg}% no</span>`:''}</b>${si.length?`<div class="chips"><span class="lab up">✓ Sì</span>${si.map(f=>chip(f,'y')).join('')}</div>`:''}${no.length?`<div class="chips"><span class="lab down">✗ No</span>${no.map(f=>chip(f,'n')).join('')}</div>`:''}${vuoti.length?`<div class="chips"><span class="lab note">— Senza risposta</span>${vuoti.map(f=>chip(f,'')).join('')}</div>`:''}${g.note?`<small class="note">📝 ${esc(g.note)}</small>`:''}</div>`}).join('');
+  const pg=pctGiorno(g);return `<div class="gday"><b>${esc(etichetta('giorno',k,k))}${pg!==null?` <span class="tag">${PP(pg)}</span>`:''}</b>${si.length?`<div class="chips"><span class="lab up">✓ Sì</span>${si.map(f=>chip(f,'y')).join('')}</div>`:''}${no.length?`<div class="chips"><span class="lab down">✗ No</span>${no.map(f=>chip(f,'n')).join('')}</div>`:''}${vuoti.length?`<div class="chips"><span class="lab note">— Senza risposta</span>${vuoti.map(f=>chip(f,'')).join('')}</div>`:''}${g.note?`<small class="note">📝 ${esc(g.note)}</small>`:''}</div>`}).join('');
  const h=`<h2 style="margin-top:20px">Giorno per giorno</h2>`;
  return ks.length>31?h+`<details><summary>${ks.length} giorni compilati: tocca per vederli</summary>${righe}</details>`:h+righe}
 function dettaglio(k,byDay){const g=byDay[k];const el=$('#rDet');if(!el)return;
  if(!g){el.innerHTML=`<div class="tcard"><b>${esc(etichetta('giorno',k,k))}</b><p class="note">Nessun dato salvato.</p><div class="acts"><button class="pri" data-edit="${k}">Compila questo giorno</button></div></div>`;return}
  const righe=fields.map(f=>{const kk=f.tipo==='sn'?f.id:f.id+':ok';const sn=g.valori?.[kk],v=f.tipo!=='sn'?g.valori?.[f.id]:'';
   return `<li><span aria-hidden="true">${EMO_MAP[f.id]||emojiFor(f.nome,f.tipo)}</span> <b>${esc(f.nome)}</b>: ${sn==='sì'?'<span class="up">✓ sì</span>':sn==='no'?'<span class="down">✗ no</span>':'<span class="note">—</span>'}${v?' · '+esc(v):''}</li>`}).join('');
- el.innerHTML=`<div class="tcard"><b>${esc(etichetta('giorno',k,k))}</b>${pctGiorno(g)!==null?` <span class="tag">${pctGiorno(g)}% sì · ${100-pctGiorno(g)}% no</span>`:''}<ul class="vlist" style="max-height:none;list-style:none;padding:0">${righe}</ul>${g.note?`<p class="note">📝 ${esc(g.note)}</p>`:''}<div class="acts"><button data-edit="${k}">Modifica</button></div></div>`;
+ el.innerHTML=`<div class="tcard"><b>${esc(etichetta('giorno',k,k))}</b>${pctGiorno(g)!==null?` <span class="tag">${PP(pctGiorno(g))}</span>`:''}<ul class="vlist" style="max-height:none;list-style:none;padding:0">${righe}</ul>${g.note?`<p class="note">📝 ${esc(g.note)}</p>`:''}<div class="acts"><button data-edit="${k}">Modifica</button></div></div>`;
  el.scrollIntoView({behavior:'smooth',block:'nearest'})}
 let rByDay={};
 // Home: com'è andata la settimana e cosa manca oggi
@@ -541,7 +543,7 @@ function renderHomeSum(d){const el=$('#homeSum');if(!el)return;const o=today();
  const chk=fields.map(f=>f.tipo==='sn'?f.id:f.id+':ok');const src=d===o?dayVals:(days[o]?.valori||{});
  const manca=chk.filter(k=>src[k]!=='sì'&&src[k]!=='no').length;
  const p=sett.map(k=>pctGiorno(days[k])).filter(x=>x!==null);const media=p.length?Math.round(p.reduce((x,y)=>x+y,0)/p.length):null;
- el.innerHTML=`<div><b>${fatti}/7</b><small>giorni compilati negli ultimi 7</small></div>${media!==null?`<div><b>${media}%</b><small>media dei sì</small></div><div><b>${100-media}%</b><small>media dei no</small></div>`:''}<div><b>${fields.length?(manca?manca:'✓'):'—'}</b><small>${!fields.length?'nessun campo':manca?(manca===1?'voce da compilare oggi':'voci da compilare oggi'):'oggi è tutto compilato'}</small></div>`}
+ el.innerHTML=`<div><b>${fatti}/7</b><small>giorni compilati negli ultimi 7</small></div>${media!==null?`<div><b class="pg">${media}%</b><small>media dei sì</small></div><div><b class="pr">${100-media}%</b><small>media dei no</small></div>`:''}<div><b>${fields.length?(manca?manca:'✓'):'—'}</b><small>${!fields.length?'nessun campo':manca?(manca===1?'voce da compilare oggi':'voci da compilare oggi'):'oggi è tutto compilato'}</small></div>`}
 let rPer='mese',rRif=today(),rDa='',rA='',rSeq=0;
 // Intervallo [da,a] del periodo che contiene la data di riferimento
 function intervallo(per,rif){const t=pd(rif);
@@ -591,7 +593,7 @@ async function renderRiepilogo(){
   if(!lungo&&n<=31){vis='<div class="dots" aria-hidden="true">'+[...Array(n)].map((_,i)=>{const x=byDay[addDays(da,i)]?.valori?.[f.id];return `<i class="${x==='sì'?'y':x==='no'?'n':''}"></i>`}).join('')+'</div>'}
   else if(lungo){vis='<div class="mbars" aria-hidden="true">'+mesi.map(m=>{const r=cur.filter(g=>g.data.startsWith(m));const q=statCampo(f,r);
    return `<span title="${esc(MESI[+m.slice(5)-1])}"><i style="height:${q.pct??0}%"></i><b>${esc(MESI[+m.slice(5)-1].slice(0,1).toUpperCase())}</b></span>`}).join('')+'</div>'}
-  return card({t:f.nome,e:EMO_MAP[f.id]||emojiFor(f.nome,f.tipo),tag:s.pct===null?'nessun dato':s.pct+'% sì · '+(100-s.pct)+'% no',
+  return card({t:f.nome,e:EMO_MAP[f.id]||emojiFor(f.nome,f.tipo),tag:s.pct===null?'nessun dato':'',tagH:s.pct===null?'':PP(s.pct),
    body:`<div class="bar"><span style="width:${s.pct??0}%"></span></div><small class="note">${s.si} sì · ${s.no} no${s.tot<utili?` · ${utili-s.tot} senza risposta`:''}${delta!==null?` · <span class="${delta>=0?'up':'down'}">${delta>=0?'▲':'▼'} ${Math.abs(delta)} punti</span> sul periodo prima`:''}</small>${vis}`})};
  const cardAltro=f=>{const s=statCampo(f,cur);let body;
   if(f.tipo==='num'){const v=s.vals.map(Number).filter(x=>!isNaN(x));
@@ -602,7 +604,7 @@ async function renderRiepilogo(){
   return card({t:f.nome,e:EMO_MAP[f.id]||emojiFor(f.nome,f.tipo),tag:KIND[f.tipo]||'',body})};
  const note=cur.filter(g=>g.note).slice().reverse();
  const pctMedio=sn.length?Math.round(sn.map(f=>statCampo(f,cur).pct).filter(x=>x!==null).reduce((x,y,i,arr)=>x+y/arr.length,0)):null;
- box.innerHTML=`<div class="kpis"><div><b>${compilati}/${utili||n}</b><small>giorni compilati</small></div>${pctMedio!==null&&compilati?`<div><b>${pctMedio}%</b><small>media dei sì</small></div><div><b>${100-pctMedio}%</b><small>media dei no</small></div>`:''}<div><b>${n}</b><small>${n===1?'giorno':'giorni'} nel periodo</small></div></div>`
+ box.innerHTML=`<div class="kpis"><div><b>${compilati}/${utili||n}</b><small>giorni compilati</small></div>${pctMedio!==null&&compilati?`<div><b class="pg">${pctMedio}%</b><small>media dei sì</small></div><div><b class="pr">${100-pctMedio}%</b><small>media dei no</small></div>`:''}<div><b>${n}</b><small>${n===1?'giorno':'giorni'} nel periodo</small></div></div>`
   +(compilati?'':'<p class="msg">Nessuna giornata salvata in questo periodo.</p>')
   +(rVis==='giorno'?calHtml(da,a,byDay):''
   +(sn.length?`<h2 style="margin-top:20px">Abitudini</h2><div class="cards">${sn.map(cardSN).join('')}</div>`:'')
